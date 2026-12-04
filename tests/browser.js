@@ -42,7 +42,7 @@ try {
   const reps = movement.getByRole('textbox', { name: 'Ripetizioni, serie 1', exact: true });
   const done = movement.getByRole('checkbox', { name: 'Completa serie 1', exact: true });
   const persistent = '45,5';
-  await done.check({ force: true });
+  await done.click();
   await page.getByText('Inserisci peso e ripetizioni prima di spuntare la serie.').waitFor();
   assert.ok(!(await done.isChecked()));
   await weight.fill(persistent);
@@ -136,6 +136,67 @@ try {
   await clean.getByRole('heading', { name: 'Storico' }).waitFor();
   assert.match(await clean.locator('.history-entry').textContent(), /45,5 kg × 8/);
   assert.deepEqual(errors, []);
+
+  // Use the real Auth SDK with simulated Google and Firebase responses.
+  const { firebaseConfig, googleOAuthClientId } = await import('../firebase-config.js');
+  if (firebaseConfig && googleOAuthClientId) {
+    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true,
+      hasTouch: true, serviceWorkers: 'block' });
+    const login = await mobile.newPage();
+    const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const token = claims => encode({ alg: 'RS256' }) + '.' + encode(claims) + '.fake-signature';
+    const account = { localId: 'flexrep-test-user', email: 'diario@example.test', emailVerified: true };
+    let incorrectState = true;
+    let credential;
+    let presented;
+    await mobile.route('**/*', async route => {
+      const request = route.request();
+      const target = new URL(request.url());
+      if (target.origin === new URL(url).origin) return route.continue();
+      if (target.origin === 'https://accounts.google.com' && target.pathname === '/o/oauth2/v2/auth') {
+        assert.equal(target.searchParams.get('response_type'), 'id_token');
+        assert.equal(target.searchParams.get('redirect_uri'), url + 'google-callback.html');
+        credential = token({ aud: googleOAuthClientId, iss: target.origin, nonce: target.searchParams.get('nonce'),
+          exp: Math.floor(Date.now() / 1000) + 60 });
+        const fragment = new URLSearchParams({ id_token: credential,
+          state: incorrectState ? 'stato-diverso' : target.searchParams.get('state') });
+        return route.fulfill({ status: 302, headers: { location: url + 'google-callback.html#' + fragment } });
+      }
+      if (target.hostname !== 'identitytoolkit.googleapis.com') return route.abort();
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
+        'access-control-allow-methods': 'POST, GET, OPTIONS' };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (target.pathname.endsWith('accounts:signInWithIdp')) {
+        const body = new URLSearchParams(request.postDataJSON().postBody);
+        assert.equal(body.get('providerId'), 'google.com');
+        presented = body.get('id_token');
+        const now = Math.floor(Date.now() / 1000);
+        const firebaseToken = token({ sub: account.localId, iat: now, exp: now + 3600,
+          firebase: { sign_in_provider: 'google.com' } });
+        return route.fulfill({ status: 200, headers: cors, json: { ...account, providerId: 'google.com',
+          idToken: firebaseToken, refreshToken: 'test-refresh', expiresIn: '3600' } });
+      }
+      if (target.pathname.endsWith('accounts:lookup')) {
+        return route.fulfill({ status: 200, headers: cors, json: { users: [account] } });
+      }
+      return route.abort();
+    });
+    await login.goto(url);
+    await login.getByRole('button', { name: 'Impostazioni' }).click();
+    await login.getByRole('button', { name: 'Accedi nella stessa scheda' }).click();
+    await login.getByText('La richiesta di accesso è scaduta', { exact: false }).waitFor();
+    assert.equal(new URL(login.url()).hash, '');
+    assert.equal(presented, undefined);
+    incorrectState = false;
+    await login.getByRole('link', { name: 'Torna a FlexRep' }).click();
+    await login.getByRole('button', { name: 'Impostazioni' }).click();
+    await login.getByRole('button', { name: 'Accedi nella stessa scheda' }).click();
+    await login.waitForURL(url);
+    await login.getByRole('button', { name: 'Impostazioni' }).click();
+    await login.getByText(/diario@example\.test/).waitFor();
+    assert.equal(presented, credential);
+    console.log('Accesso nella stessa scheda: verifica dello stato, rientro e sessione Firebase simulata.');
+  }
   console.log('Browser: scheda, serie, varianti, preferiti, personalizzati, temi, reset, offline e backup verificati.');
 } finally {
   await browser?.close();

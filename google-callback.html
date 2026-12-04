@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Accesso Google · FlexRep</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <script src="./js/theme.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module">
+    const response = location.hash;
+    history.replaceState(null, '', location.pathname);
+    import('./js/google-callback.js')
+      .then(({ finishGoogleSignIn }) => finishGoogleSignIn(response))
+      .catch(() => {
+        document.getElementById('oauth-status').textContent = 'Impossibile completare l’accesso. Torna a FlexRep e riprova.';
+      });
+  </script>
+</head>
+<body>
+  <main>
+    <section class="panel auth-return" aria-labelledby="oauth-title">
+      <img src="./assets/icon.svg" width="38" height="38" alt="">
+      <h1 id="oauth-title">Accesso a FlexRep</h1>
+      <p id="oauth-status" role="status">Completamento dell’accesso Google…</p>
+      <a class="btn" href="./">Torna a FlexRep</a>
+    </section>
+  </main>
+</body>
+</html>

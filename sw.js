@@ -1,12 +1,13 @@
 const scope = self.registration.scope;
 const prefix = 'flexrep:' + scope + ':';
-const cacheName = prefix + '4.0.0-2';
+const cacheName = prefix + '4.0.0-3';
 const asset = path => new URL(path, scope).href;
 const shell = [
-  './index.html', './style.css', './manifest.webmanifest', './firebase-config.js', './esercizi.xlsx',
+  './index.html', './google-callback.html', './style.css', './manifest.webmanifest', './firebase-config.js', './esercizi.xlsx',
   './assets/chevron.svg', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable.png',
   './js/theme.js', './js/app.js', './js/views.js', './js/plan.js', './js/records.js', './js/storage.js',
-  './js/excel.js', './js/cloud.js', './vendor/xlsx.mini.min.js',
+  './js/excel.js', './js/cloud.js', './js/firebase-session.js', './js/google-signin.js', './js/google-callback.js',
+  './vendor/xlsx.mini.min.js',
   './vendor/firebase-app.js', './vendor/firebase-auth.js', './vendor/firebase-firestore.js',
 ].map(asset);
 const fresh = new Set([asset('./esercizi.xlsx'), asset('./firebase-config.js')]);

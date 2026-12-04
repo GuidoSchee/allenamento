@@ -1,12 +1,11 @@
-import { initializeApp } from '../vendor/firebase-app.js';
-import { browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider,
-  indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, signInWithPopup, signOut } from '../vendor/firebase-auth.js';
+import { browserPopupRedirectResolver, GoogleAuthProvider,
+  onAuthStateChanged, signInWithPopup, signOut } from '../vendor/firebase-auth.js';
 import { collection, doc, initializeFirestore, memoryLocalCache, onSnapshot, runTransaction } from '../vendor/firebase-firestore.js';
+import { initializeFlexRepAuth } from './firebase-session.js';
 import { isNewer, validRecord } from './records.js';
 
 export function connectCloud(config) {
-  const app = initializeApp(config);
-  const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+  const { app, auth } = initializeFlexRepAuth(config);
   const firestore = initializeFirestore(app, { localCache: memoryLocalCache() });
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });

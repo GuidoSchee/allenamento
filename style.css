@@ -181,6 +181,10 @@ dialog p { color: var(--muted); font-size: .88rem; line-height: 1.45; }
 .settings-section > p, .settings-section > select { margin-top: 6px; }
 #custom-form { display: grid; gap: 11px; }
 .feedback:empty { display: none; }
+.auth-return { max-width: 440px; margin-inline: auto; }
+.auth-return h1 { margin-block: 10px; font-size: 1.65rem; }
+.auth-return p { color: var(--muted); margin-bottom: 15px; }
+.auth-return a { text-decoration: none; }
 .toast { z-index: 3; position: fixed; bottom: calc(15px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; box-shadow: 0 4px 20px #0002; font-size: .875rem; }
 @media (max-width: 850px) {
   .workout-layout { grid-template-columns: minmax(0, 1fr); }

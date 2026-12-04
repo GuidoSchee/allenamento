@@ -1,10 +1,12 @@
-import { firebaseConfig } from '../firebase-config.js';
+import * as config from '../firebase-config.js';
 import { days, MAX_SETS, slots } from './plan.js';
 import { completeRow, getCycle, initialCycle, isNewer, keys, validExercise } from './records.js';
 import { legacyState, openStorage } from './storage.js';
 import { createBackup, downloadBackup, fetchCatalog, readBackup } from './excel.js';
+import { startGoogleSignIn } from './google-signin.js';
 import { byId, isFavorite, refreshRoutineStatus, renderCatalog, renderProgress, renderRoutine, setupViews, slotInfo } from './views.js';
 
+const { firebaseConfig, googleOAuthClientId } = config;
 const state = {
   records: new Map(), exercises: new Map(), view: 'routine', day: 'A', expanded: new Set(),
   progressId: '', progressMode: '', scope: null, user: null, version: 0,
@@ -56,6 +58,8 @@ function showStatus(kind = syncKind, error) {
   byId('footer-dot').classList.toggle('error', kind === 'error');
   byId('sign-in').hidden = !cloud || Boolean(state.user) || fatal;
   byId('sign-in').disabled = unavailable() || !navigator.onLine;
+  byId('sign-in-tab').hidden = byId('sign-in').hidden || !googleOAuthClientId;
+  byId('sign-in-tab').disabled = byId('sign-in').disabled;
   byId('sign-out').hidden = !cloud || !state.user;
   byId('sign-out').disabled = unavailable();
   byId('sync-retry').hidden = !state.user || kind !== 'error';
@@ -511,6 +515,12 @@ byId('sign-in').addEventListener('click', async () => {
   byId('sign-in').disabled = true;
   try { await cloud.signIn(); } catch (error) { authError(error); }
   finally { showStatus(); }
+});
+byId('sign-in-tab').addEventListener('click', () => {
+  if (!googleOAuthClientId || unavailable()) return;
+  try { startGoogleSignIn(googleOAuthClientId); } catch {
+    byId('account-feedback').textContent = 'Apri FlexRep in una normale scheda del browser e riprova.';
+  }
 });
 byId('sign-out').addEventListener('click', async () => {
   try { await cloud.signOut(); } catch { byId('account-feedback').textContent = 'Uscita non riuscita. Riprova.'; }

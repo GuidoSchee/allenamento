@@ -1,0 +1,1 @@
+{"type":"module","private":true,"name":"flexrep","version":"4.0.0","scripts":{"test":"node --test tests/*.test.js","start":"node tests/serve.js"}}

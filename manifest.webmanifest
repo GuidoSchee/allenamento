@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "FlexRep 4.0",
+  "short_name": "FlexRep",
+  "description": "Scheda flessibile e diario di allenamento",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101619",
+  "theme_color": "#101619",
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

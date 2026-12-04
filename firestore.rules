@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function token(value) {
+      return value is string && value.matches('^[a-z0-9][a-z0-9-]{0,63}$');
+    }
+    function writer(value) {
+      return value is string && value.matches('^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$');
+    }
+    function cycle(value) {
+      return value == 'prima' || writer(value);
+    }
+    function weight(value) {
+      return value is number && value >= 0 && value <= 2000;
+    }
+    function reps(value) {
+      return value is int && value > 0 && value <= 999;
+    }
+    function mode(value) {
+      return value in ['total', 'dumbbell', 'bodyweight', 'assisted', 'added'];
+    }
+    function name(value) {
+      return value is string && value.size() > 0 && value.size() <= 100;
+    }
+    function clock(value) {
+      return value is int && value > 0 && value <= 8640000000000000;
+    }
+    function validValue(id, value) {
+      return (id == 'week' && cycle(value))
+        || (id.matches('^day:[ACBD]$') && value is map && value.keys().hasOnly(['week', 'cycle'])
+            && cycle(value.week) && cycle(value.cycle))
+        || (id.matches('^select:[ACBD]:[a-z0-9-]+$') && token(value))
+        || (id.matches('^count:[ACBD]:[a-z0-9-]+:[a-z0-9-]+$') && value is int && value >= 1 && value <= 20)
+        || (id.matches('^row:[ACBD]:[a-z0-9-]+:[a-z0-9-]+:(0|[1-9]|1[0-9])$')
+            && value is map && value.keys().hasOnly(['weight', 'reps'])
+            && (value.weight == null || weight(value.weight)) && (value.reps == null || reps(value.reps)))
+        || (id.matches('^log:[a-z0-9-]+:[ACBD]:[a-z0-9-]+:[a-z0-9-]+:(0|[1-9]|1[0-9])$')
+            && (value == null || (value is map && value.keys().hasOnly(['at', 'mode', 'name', 'reps', 'weight'])
+            && clock(value.at) && mode(value.mode) && name(value.name) && reps(value.reps)
+            && ((value.mode == 'bodyweight' && value.weight == null)
+                || (value.mode != 'bodyweight' && weight(value.weight))))))
+        || (id.matches('^fav:[a-z0-9-]+$') && value is bool)
+        || (id.matches('^custom:custom-[a-z0-9-]+$') && value is map
+            && value.keys().hasOnly(['id', 'mode', 'movement', 'name', 'equipment'])
+            && token(value.id) && id == ('custom:' + value.id) && mode(value.mode)
+            && token(value.movement) && name(value.name)
+            && value.equipment is string && value.equipment.size() <= 64)
+        || (id.matches('^legacy:[a-z0-9-]+:[ACBD]:[a-z0-9-]+$') && value == true);
+    }
+    function validRecord(id) {
+      let record = request.resource.data;
+      return id.size() <= 200 && record.keys().hasOnly(['clock', 'writer', 'data'])
+        && clock(record.clock) && writer(record.writer) && validValue(id, record.data);
+    }
+    match /users/{uid}/records/{id} {
+      allow get, list: if owner(uid);
+      allow create: if owner(uid) && validRecord(id);
+      allow update: if owner(uid) && validRecord(id)
+        && (request.resource.data.clock > resource.data.clock
+            || (request.resource.data.clock == resource.data.clock
+                && request.resource.data.writer > resource.data.writer));
+    }
+  }
+}

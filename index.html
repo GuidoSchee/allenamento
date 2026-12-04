@@ -1,93 +1,153 @@
 <!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101619">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Allenamento">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Allenamento • Checklist</title>
-<style>
-:root{color-scheme:dark;--bg:#101619;--card:#192226;--line:#2c373b;--muted:#a3b2b7;--text:#f2f6f5;--accent:#a9edbd;--dark:#163b24;--optional:#cbbcf3;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh}button,input{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:4px}main{max-width:560px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:23px;gap:12px}.eyebrow{font-size:11px;font-weight:750;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}h1{font-size:32px;line-height:1.05;letter-spacing:-.04em;margin:7px 0 0}.reset{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:12px;font-weight:650;min-height:44px;white-space:nowrap}.reset:hover{background:var(--card)}.week{padding:15px 16px;background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:18px}.weektop{display:flex;justify-content:space-between;align-items:center;gap:8px}.weektop strong{font-size:14px}.weektop span{color:var(--muted);font-size:12px}.track{height:6px;border-radius:20px;background:#344247;overflow:hidden;margin-top:12px}.bar{height:100%;width:0%;border-radius:20px;background:var(--accent);transition:width .2s ease}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}.tab{background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--muted);min-height:75px;padding:9px 4px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px}.tab strong{font-size:17px;line-height:1.15;font-weight:750}.tab span{font-size:11px;font-weight:600;line-height:1.2;text-align:center;white-space:normal}.tab .subtitle{min-height:27px;display:flex;align-items:center;justify-content:center}.tab{min-width:0;min-height:92px}.tab .status{white-space:nowrap}.tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);background:#23372c}.tab.optional:not([aria-selected=true]) strong{color:var(--optional)}.tab .status{font-size:10px;font-weight:650;color:var(--muted)}.tab.complete .status{color:var(--accent)}.session{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:19px 16px 10px}.sessionhead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:15px}.sessionhead h2{font-size:23px;line-height:1.12;letter-spacing:-.025em;margin:5px 0 7px}.sessionhead p{font-size:13px;color:var(--muted);margin:0}.daytag{font-size:11px;font-weight:750;letter-spacing:.1em;color:var(--accent);text-transform:uppercase}.daytag.optional{color:var(--optional)}.counter{border:1px solid var(--line);border-radius:12px;min-width:55px;text-align:center;padding:9px 8px;font-size:17px;font-weight:750;white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}.items{display:flex;flex-direction:column;gap:8px;margin-top:18px}.item{display:flex;align-items:center;gap:13px;min-height:65px;background:#141d20;border:1px solid var(--line);border-radius:14px;padding:12px 13px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}.item.is-done{background:#23382a;border-color:#487a56}.item input{appearance:none;-webkit-appearance:none;display:grid;place-content:center;flex-shrink:0;width:28px;height:28px;border:1.5px solid #728589;border-radius:9px;margin:0;background:transparent;cursor:pointer}.item input:checked{background:var(--accent);border-color:var(--accent)}.item input:checked:after{content:"";width:12px;height:7px;border:solid var(--dark);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translateY(-1px)}.itemtext{flex:1;min-width:0}.itemtext strong{display:block;font-size:16px;line-height:1.25;font-weight:680}.itemtext small{display:block;font-size:12px;color:var(--muted);margin-top:5px}.item input:checked+.itemtext strong{color:var(--accent)}.item .done-label{font-size:11px;color:var(--accent);font-weight:650;visibility:hidden}.item.is-done .done-label{visibility:visible}.bottom{padding:14px 0 6px;min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:10px}.bottom p{font-size:12px;color:var(--muted);margin:0;line-height:1.35}.bottom p.success{color:var(--accent);font-weight:700}.dayreset{font-size:12px;color:var(--muted);background:none;border:0;padding:10px 0 10px 10px;min-height:44px;white-space:nowrap}.dayreset:disabled{opacity:.35;cursor:default}footer{margin-top:17px;text-align:center;color:var(--muted);font-size:12px;line-height:1.5}.reset-overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:18px;background:#000a}.reset-overlay[hidden]{display:none}.reset-panel{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--text);padding:22px;width:100%;max-width:360px;box-shadow:0 16px 70px #0007}.reset-panel h2{font-size:20px;margin:0 0 10px}.reset-panel p{font-size:14px;line-height:1.5;color:var(--muted)}.actions{display:flex;gap:10px;margin-top:20px}.actions button{flex:1;border:1px solid var(--line);border-radius:12px;min-height:46px;color:var(--text);background:var(--bg);font-weight:650}.actions .confirm{background:var(--accent);color:var(--dark);border-color:var(--accent)}@media(prefers-reduced-motion:reduce){*{transition:none!important}}@media(max-width:350px){main{padding-left:12px;padding-right:12px}.tab span{font-size:10px}.session{padding-left:12px;padding-right:12px}h1{font-size:27px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101619">
+  <meta name="description" content="Scheda flessibile, diario delle serie e progressi in palestra.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FlexRep">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <script src="./js/theme.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <title>FlexRep 4.0</title>
+  <script defer src="./vendor/xlsx.mini.min.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </head>
 <body>
-<main>
-<header><div><div class="eyebrow">La tua routine</div><h1>Allenamento</h1></div><button class="reset" id="weekReset" type="button">Nuova settimana</button></header>
-<section class="week" aria-label="Avanzamento settimanale"><div class="weektop"><strong id="weekStatus">0 di 3 giorni fissi</strong><span id="extraStatus">Gambe extra · facoltative</span></div><div class="track" role="progressbar" aria-label="Giorni fissi completati" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" id="weekTrack"><div class="bar" id="weekBar"></div></div></section>
-<nav class="tabs" role="tablist" aria-label="Giorni di allenamento" id="tabs"></nav>
-<section class="session" id="session" role="tabpanel" aria-labelledby="tab-A">
-<div class="sessionhead"><div><div class="daytag" id="dayTag"></div><h2 id="dayTitle"></h2><p id="dayHint"></p></div><div class="counter" id="count" aria-live="polite"></div></div>
-<div class="track" role="progressbar" aria-label="Esercizi completati" aria-valuemin="0" id="dayTrack"><div class="bar" id="dayBar"></div></div>
-<div class="items" id="items"></div>
-<div class="bottom"><p id="message" aria-live="polite"></p><button id="dayReset" class="dayreset" type="button">Azzera giorno</button></div>
-</section>
-<footer id="saveStatus">I progressi vengono salvati su questo dispositivo.</footer>
-</main>
-<div class="reset-overlay" id="confirmDialog" hidden><section class="reset-panel" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogText"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="actions"><button id="cancelReset" type="button">Annulla</button><button id="confirmReset" class="confirm" type="button">Azzera</button></div></section></div>
-<script>
-'use strict';
-const days=[
-{id:'A',short:'Dorso',subtitle:'Bicipiti',title:'Dorso e bicipiti',hint:'18 serie totali',items:[['back-vertical','Dorso · tirata verticale',3,'back'],['back-horizontal','Dorso · tirata orizzontale',3,'back'],['back-extra','Dorso · isolamento o altra tirata',3,'back'],['rear','Deltoidi posteriori',3,'rear'],['biceps-1','Bicipiti · primo movimento',3,'biceps'],['biceps-2','Bicipiti · secondo movimento',3,'biceps']]},
-{id:'C',short:'Gambe',subtitle:'Richiamo upper',title:'Gambe e richiamo upper',hint:'21 serie totali',items:[['quads-compound','Quadricipiti · multiarticolare',3,'quads'],['quads-isolation','Quadricipiti · isolamento',3,'quads'],['hamstrings','Femorali · flessione del ginocchio',3,'posterior'],['hip','Glutei e femorali · estensione dell’anca',3,'posterior'],['calves','Polpacci',3,'calves'],['back','Dorso · richiamo',3,'back'],['chest','Petto · richiamo',3,'chest']]},
-{id:'B',short:'Petto',subtitle:'Spalle e tricipiti',title:'Petto, spalle e tricipiti',hint:'22 serie totali',items:[['chest-horizontal','Petto · spinta orizzontale',3,'chest'],['chest-incline','Petto · spinta inclinata',3,'chest'],['chest-isolation','Petto · isolamento',3,'chest'],['shoulders-press','Spalle · spinta verticale',3,'shoulders'],['shoulders-lateral','Deltoidi laterali',4,'shoulders'],['triceps-1','Tricipiti · primo movimento',3,'triceps'],['triceps-2','Tricipiti · secondo movimento',3,'triceps']]},
-{id:'D',short:'Gambe',subtitle:'Addominali',title:'Gambe e addominali',hint:'18 serie totali · Intensità moderata',optional:true,items:[['quads-compound','Quadricipiti · multiarticolare',3,'quads'],['quads-isolation','Quadricipiti · isolamento',3,'quads'],['hamstrings','Femorali · flessione del ginocchio',3,'posterior'],['hip','Glutei · estensione dell’anca',3,'posterior'],['calves','Polpacci',3,'calves'],['abs','Addominali',3,'abs']]}
-];
-const key='allenamento-checklist-v2';
-const oldKey='allenamento-checklist-v1';
-const $=id=>document.getElementById(id);
-let state={active:'A',done:{}};let storageOK=true;
-try{
-  const raw=localStorage.getItem(key);
-  const legacy=raw===null;
-  const saved=JSON.parse((legacy?localStorage.getItem(oldKey):raw)||'null');
-  if(saved&&typeof saved==='object'){
-    if(days.some(d=>d.id===saved.active))state.active=saved.active;
-    for(const d of days)for(const [id,, ,oldId] of d.items){
-      if(saved.done&&saved.done[d.id+':'+(legacy?oldId:id)]===true)state.done[d.id+':'+id]=true;
-    }
-  }
-}catch(e){storageOK=false;}
-function save(){try{localStorage.setItem(key,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}$('saveStatus').textContent=storageOK?'I progressi vengono salvati su questo dispositivo.':'Salvataggio non disponibile: le spunte si perderanno chiudendo la pagina.';}
-function checked(d,id){return state.done[d.id+':'+id]===true;}
-function numberDone(d){return d.items.filter(i=>checked(d,i[0])).length;}
-function update(){const d=days.find(x=>x.id===state.active);const done=numberDone(d);const fixed=days.filter(x=>!x.optional&&numberDone(x)===x.items.length).length;const extra=days.find(x=>x.optional);const extraDone=numberDone(extra);$('weekStatus').textContent=fixed+' di 3 giorni fissi completati';$('extraStatus').textContent=extraDone===extra.items.length?'Gambe extra · fatte':extraDone?'Gambe extra '+extraDone+'/'+extra.items.length:'Gambe extra · facoltative';$('weekBar').style.width=fixed/3*100+'%';$('weekTrack').setAttribute('aria-valuenow',fixed);$('count').textContent=done+'/'+d.items.length;$('dayBar').style.width=done/d.items.length*100+'%';$('dayTrack').setAttribute('aria-valuemax',d.items.length);$('dayTrack').setAttribute('aria-valuenow',done);$('message').textContent=done===d.items.length?'✓ Allenamento completato!':done?'Continua così.':'Spunta ogni esercizio quando hai finito le serie.';$('message').className=done===d.items.length?'success':'';$('dayReset').disabled=done===0;for(const x of days){const b=$('tab-'+x.id);const n=numberDone(x);b.setAttribute('aria-selected',String(x.id===state.active));b.classList.toggle('complete',n===x.items.length);b.querySelector('.status').textContent=n===x.items.length?'✓ Fatto':n+'/'+x.items.length;}save();}
-function render(){const d=days.find(x=>x.id===state.active);$('session').setAttribute('aria-labelledby','tab-'+d.id);$('dayTag').textContent='Giorno '+d.id+(d.optional?' · Facoltativo':'');$('dayTag').className='daytag'+(d.optional?' optional':'');$('dayTitle').textContent=d.title;$('dayHint').textContent=d.hint;$('items').replaceChildren();for(const [id,name,sets] of d.items){const label=document.createElement('label');label.className='item'+(checked(d,id)?' is-done':'');const input=document.createElement('input');input.type='checkbox';input.checked=checked(d,id);const box=document.createElement('div');box.className='itemtext';const title=document.createElement('strong');title.textContent=name;const sub=document.createElement('small');sub.textContent=sets+' serie';box.append(title,sub);const done=document.createElement('span');done.className='done-label';done.textContent='Fatto';done.setAttribute('aria-hidden','true');label.append(input,box,done);input.addEventListener('change',()=>{if(input.checked)state.done[d.id+':'+id]=true;else delete state.done[d.id+':'+id];label.classList.toggle('is-done',input.checked);update();});$('items').append(label);}update();}
-for(const d of days){const button=document.createElement('button');button.type='button';button.id='tab-'+d.id;button.className='tab'+(d.optional?' optional':'');button.setAttribute('role','tab');button.setAttribute('aria-controls','session');const letter=document.createElement('strong');letter.textContent=d.short;const short=document.createElement('span');short.className='subtitle';short.textContent=d.subtitle;button.setAttribute('aria-label',d.title+(d.optional?' · Facoltativo':''));const status=document.createElement('span');status.className='status';button.append(letter,short,status);button.addEventListener('click',()=>{state.active=d.id;render();});$('tabs').append(button);}
-let resetAction=null,resetTrigger=null;
-function confirmReset(title,description,action){
-  resetAction=action;resetTrigger=document.activeElement;
-  $('dialogTitle').textContent=title;$('dialogText').textContent=description;
-  $('confirmDialog').hidden=false;
-  document.querySelector('main').inert=true;
-  $('cancelReset').focus();
-}
-function closeReset(confirmed){
-  if($('confirmDialog').hidden)return;
-  const action=resetAction,trigger=resetTrigger;
-  resetAction=null;resetTrigger=null;
-  $('confirmDialog').hidden=true;
-  document.querySelector('main').inert=false;
-  if(confirmed&&action)action();
-  if(trigger&&!trigger.disabled)trigger.focus();else $('tab-'+state.active).focus();
-}
-$('cancelReset').addEventListener('click',()=>closeReset(false));
-$('confirmReset').addEventListener('click',()=>closeReset(true));
-$('confirmDialog').addEventListener('click',e=>{if(e.target===$('confirmDialog'))closeReset(false);});
-document.addEventListener('keydown',e=>{
-  if($('confirmDialog').hidden)return;
-  if(e.key==='Escape'){e.preventDefault();closeReset(false);}
-  if(e.key==='Tab'){
-    e.preventDefault();
-    (document.activeElement===$('cancelReset')?$('confirmReset'):$('cancelReset')).focus();
-  }
-});
-$('weekReset').addEventListener('click',()=>confirmReset('Nuova settimana?','Tutte le spunte dei quattro allenamenti saranno azzerate.',()=>{state={active:'A',done:{}};render();}));
-$('dayReset').addEventListener('click',()=>{const d=days.find(x=>x.id===state.active);confirmReset('Azzera giorno '+d.id+'?','Le spunte degli altri giorni rimarranno salvate.',()=>{for(const [id] of d.items)delete state.done[d.id+':'+id];render();});});
-render();
-</script>
+  <a class="skip" href="#main">Vai al contenuto</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./" aria-label="FlexRep, pagina iniziale">
+        <img src="./assets/icon.svg" alt="" width="34" height="34">
+        <span>Flex<span class="rep">Rep</span> <small>4.0</small></span>
+      </a>
+      <nav class="sections" aria-label="Sezioni">
+        <button data-view="routine" aria-current="page"><span class="icon" data-icon="dumbbell"></span>Scheda</button>
+        <button data-view="progress"><span class="icon" data-icon="chart"></span>Progressi</button>
+        <button data-view="catalog"><span class="icon" data-icon="library"></span>Archivio</button>
+      </nav>
+      <button class="btn account" id="settings-button"><span class="icon" data-icon="settings"></span><span class="account-label">Impostazioni</span></button>
+    </div>
+  </header>
+  <main id="main">
+    <p id="loading" class="loading" role="status">Apertura del diario…</p>
+    <div id="error" class="notice error" role="alert" hidden></div>
+
+    <section id="routine" aria-labelledby="routine-title" hidden>
+      <div class="page-intro">
+        <div>
+          <div class="kicker"><span class="icon" data-icon="dumbbell"></span> Scheda di allenamento</div>
+          <h1 id="routine-title">La tua routine</h1>
+          <p>Tre giorni fissi e un allenamento facoltativo.</p>
+        </div>
+        <button class="btn new-week" id="week-reset"><span class="icon" data-icon="reset"></span>Nuova settimana</button>
+      </div>
+      <div id="catalog-error" class="notice error" hidden></div>
+      <div class="workout-layout">
+        <div>
+          <div id="days" class="days" role="tablist" aria-label="Giorni di allenamento"></div>
+          <section id="session" role="tabpanel" tabindex="0">
+            <div class="session-head">
+              <div id="session-heading"></div>
+              <span class="session-count" id="session-count"></span>
+            </div>
+            <div id="items"></div>
+            <div class="session-footer"><button class="btn text-btn" id="day-reset"><span class="icon" data-icon="reset"></span>Azzera giorno</button></div>
+          </section>
+        </div>
+        <aside class="sidebar" aria-label="Riepilogo allenamento">
+          <section class="summary panel">
+            <div class="panel-top"><span class="icon tile" data-icon="calendar"></span><h2>Riepilogo settimana</h2></div>
+            <div id="week-summary"></div>
+          </section>
+          <section class="panel muscle-panel">
+            <div class="panel-top"><span class="icon tile" data-icon="layers"></span><h2>Gruppi muscolari</h2></div>
+            <div id="muscle-summary" class="muscle-summary"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="progress" aria-labelledby="progress-title" hidden>
+      <div class="page-intro"><div><div class="kicker"><span class="icon" data-icon="chart"></span> Diario</div>
+        <h1 id="progress-title">I tuoi progressi</h1><p>Rivedi le serie completate e confronta le prestazioni.</p></div></div>
+      <div class="panel filters">
+        <label><span id="progress-group-text">Gruppo muscolare</span><select id="progress-group" aria-labelledby="progress-group-text"></select></label>
+        <label><span id="progress-exercise-text">Esercizio</span><select id="progress-exercise" aria-labelledby="progress-exercise-text"></select></label>
+        <label id="progress-mode-label" hidden><span id="progress-mode-text">Modalità di carico</span><select id="progress-mode" aria-labelledby="progress-mode-text"></select></label>
+      </div>
+      <div id="progress-content"></div>
+    </section>
+
+    <section id="catalog" aria-labelledby="archive-title" hidden>
+      <div class="page-intro"><div><div class="kicker"><span class="icon" data-icon="library"></span> Esercizi</div>
+        <h1 id="archive-title">Archivio esercizi</h1><p>Trova le varianti e tieni a portata di mano le tue preferite.</p></div>
+        <button class="btn primary" id="custom-open"><span class="icon" data-icon="plus"></span>Nuovo esercizio</button>
+      </div>
+      <div class="panel filters">
+        <label>Cerca<input type="search" id="catalog-search" placeholder="Esercizio o attrezzo"></label>
+        <label><span id="catalog-group-text">Gruppo muscolare</span><select id="catalog-group" aria-labelledby="catalog-group-text"></select></label>
+        <label class="inline-check"><input type="checkbox" id="catalog-favs"> Solo preferiti</label>
+      </div>
+      <div id="catalog-list" class="panel catalog-list"></div>
+    </section>
+    <footer><span class="sync-dot" id="footer-dot"></span><span id="footer-status">Diario su questo dispositivo</span></footer>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">Impostazioni</h2><button class="icon-btn" type="button" data-close="settings" aria-label="Chiudi"><span class="icon" data-icon="close"></span></button></div>
+    <section class="settings-section">
+      <label for="theme">Aspetto</label>
+      <select id="theme"><option value="auto">Automatico (sistema)</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select>
+    </section>
+    <section class="settings-section">
+      <h3>Profilo e sincronizzazione</h3>
+      <p id="account-status"></p>
+      <div class="dialog-actions">
+        <button class="btn primary" id="sign-in" hidden>Accedi con Google</button>
+        <button class="btn" id="sign-out" hidden>Esci</button>
+        <button class="btn" id="sync-retry" hidden>Riprova sincronizzazione</button>
+      </div>
+      <p id="account-feedback" class="feedback" role="status"></p>
+    </section>
+    <section class="settings-section">
+      <h3>Backup Excel</h3>
+      <p>Importa un backup FlexRep nel profilo aperto. I dati già presenti hanno la precedenza.</p>
+      <div class="dialog-actions">
+        <button class="btn" id="export"><span class="icon" data-icon="download"></span>Esporta .xlsx</button>
+        <button class="btn" id="import"><span class="icon" data-icon="upload"></span>Importa .xlsx</button>
+        <input type="file" id="import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      </div>
+      <p id="settings-feedback" class="feedback" role="status"></p>
+    </section>
+    <section class="settings-section" id="install-section" hidden>
+      <button class="btn" id="install">Installa FlexRep</button>
+    </section>
+  </dialog>
+
+  <dialog id="custom" aria-labelledby="custom-title">
+    <div class="dialog-head"><h2 id="custom-title">Nuovo esercizio</h2><button class="icon-btn" type="button" data-close="custom" aria-label="Chiudi"><span class="icon" data-icon="close"></span></button></div>
+    <form id="custom-form">
+      <label>Nome<input id="custom-name" maxlength="100" required></label>
+      <label><span id="custom-move-text">Movimento</span><select id="custom-move" aria-labelledby="custom-move-text" required></select></label>
+      <label><span id="custom-mode-text">Modalità di carico</span><select id="custom-mode" aria-labelledby="custom-mode-text" required></select></label>
+      <label>Attrezzo (facoltativo)<input id="custom-equipment" maxlength="64"></label>
+      <div class="dialog-actions"><button type="button" class="btn" data-close="custom">Annulla</button><button class="btn primary" type="submit">Salva esercizio</button></div>
+      <p id="custom-feedback" class="feedback" role="status"></p>
+    </form>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <div class="dialog-head"><h2 id="confirm-title"></h2></div>
+    <p id="confirm-text"></p>
+    <form method="dialog" class="dialog-actions">
+      <button class="btn" value="cancel" autofocus>Annulla</button>
+      <button class="btn primary" id="confirm-action" value="ok">Conferma</button>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

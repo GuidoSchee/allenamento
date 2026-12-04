@@ -31,7 +31,10 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
   await page.getByRole('heading', { name: 'Dorso e bicipiti' }).waitFor();
-  assert.equal(await page.locator('.day-letter').allTextContents().then(values => values.join('')), 'ACBD');
+  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-label'))),
+    ['Dorso e bicipiti', 'Gambe e richiamo upper', 'Petto, spalle e tricipiti', 'Gambe e addominali (facoltativo)']);
+  assert.deepEqual(await page.locator('.day-tab-top strong').allTextContents(), ['Dorso', 'Gambe', 'Petto', 'Gambe']);
+  assert.equal(await page.locator('.day-letter').count(), 0);
   if (process.env.FLEXREP_SCREENSHOT) await page.screenshot({ path: process.env.FLEXREP_SCREENSHOT });
   const movement = page.locator('[data-slot="A:back-vertical"]');
   const variant = movement.getByLabel('Variante');
@@ -69,7 +72,7 @@ try {
   await movement.getByText(/Ultimo allenamento/).waitFor();
   await movement.getByRole('button', { name: 'Vedi progressi' }).click();
   await page.getByRole('heading', { name: 'Storico' }).waitFor();
-  assert.match(await page.locator('.history-entry').textContent(), /45,5 kg × 8/);
+  assert.match(await page.locator('.history-entry').textContent(), /Dorso e bicipiti.*45,5 kg × 8/s);
   await page.getByRole('button', { name: 'Archivio', exact: true }).click();
   await page.getByRole('button', { name: 'Nuovo esercizio' }).click();
   const customDialog = page.getByRole('dialog', { name: 'Nuovo esercizio' });

@@ -84,6 +84,10 @@ test('esporta e rilegge un vero file Excel, comprese bozza e spunte annullate', 
     record(keys.custom('custom-gym'), { id: 'custom-gym', name: '=2+2', movement: 'rear', mode: 'bodyweight', equipment: '' }),
     record(keys.legacy(cycle, 'A:biceps-1'), true),
   ];
-  assert.deepEqual(readBackup(createBackup(asMap(rows), catalog)), rows);
+  const backup = createBackup(asMap(rows), catalog);
+  assert.deepEqual(readBackup(backup), rows);
+  const summary = XLSX.read(backup).Sheets.Storico;
+  assert.equal(summary.B1.v, 'Allenamento');
+  assert.equal(summary.B2.v, 'Dorso e bicipiti');
   assert.throws(() => readBackup(Uint8Array.from(workbook).buffer), /Manca il foglio Backup/);
 });

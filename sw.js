@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'flexrep:' + scope + ':';
-const cacheName = prefix + '4.0.0-1';
+const cacheName = prefix + '4.0.0-2';
 const asset = path => new URL(path, scope).href;
 const shell = [
   './index.html', './style.css', './manifest.webmanifest', './firebase-config.js', './esercizi.xlsx',

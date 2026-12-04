@@ -42,8 +42,8 @@ export function setupViews() {
   byId('days').innerHTML = days.map(day =>
     `<button id="tab-${day.id}" class="day-tab ${day.optional ? 'optional' : ''}" role="tab" data-day="${day.id}" aria-controls="session"
       aria-label="${day.title}${day.optional ? ' (facoltativo)' : ''}">
-      <span class="day-tab-top"><span class="day-letter">${day.id}</span><small></small></span>
-      <strong>${day.short}</strong><span class="subtitle">${day.subtitle}</span>
+      <span class="day-tab-top"><strong>${day.short}</strong><small></small></span>
+      <span class="subtitle">${day.subtitle}</span>
     </button>`).join('');
   const plot = () => { if (!byId('progress').hidden) drawTrend(); };
   new ResizeObserver(plot).observe(byId('progress'));
@@ -152,7 +152,7 @@ export function refreshRoutineStatus(state) {
     && ![...state.records.values()].some(record => record.data && record.id.startsWith(activeLog));
   byId('week-summary').innerHTML = `<p class="weekly-count"><strong>${fixedDone}/${fixedDays.length}</strong> giorni fissi completati</p>
     <progress max="${fixedDays.length}" value="${fixedDone}" aria-label="Giorni fissi completati"></progress>
-    <div class="week-row"><span>Giorno D · facoltativo</span><strong>${doneByDay(extra.id)}/${extra.items.length}</strong></div>`;
+    <div class="week-row"><span>${extra.title} · facoltativo</span><strong>${doneByDay(extra.id)}/${extra.items.length}</strong></div>`;
   const muscleCounts = new Map();
   for (const info of daily.get(day.id)) {
     const { slot, count, complete } = info;
@@ -182,7 +182,7 @@ export function renderRoutine(state) {
   const day = days.find(item => item.id === state.day);
   const workout = day.items.map(slot => slotInfo(state, slot));
   byId('session').setAttribute('aria-labelledby', 'tab-' + day.id);
-  byId('session-heading').innerHTML = `<div class="day-label ${day.optional ? 'optional' : ''}">Giorno ${day.id}${day.optional ? ' · Facoltativo' : ''}</div>
+  byId('session-heading').innerHTML = `${day.optional ? '<div class="day-label optional">Facoltativo</div>' : ''}
     <h2>${day.title}</h2><p>${workout.reduce((sum, info) => sum + info.count, 0)} serie totali${day.optional ? ' · Intensità moderata' : ''}</p>`;
   byId('items').innerHTML = workout.map(info => renderMovement(state, info)).join('');
   refreshRoutineStatus(state);
@@ -312,7 +312,7 @@ export function renderProgress(state) {
       <canvas id="trend-chart" role="img" aria-label="Grafico delle ultime ${chartData.length} sessioni. I valori sono elencati nello storico."></canvas>
       <p class="annotation">${unit} · Ultime ${chartData.length} sessioni</p></section>` : ''}
     <section class="panel"><h2>Storico</h2>${selected.map(session =>
-      `<article class="history-entry"><div><h3>${date.format(session.at)} · Giorno ${session.day}</h3>
+      `<article class="history-entry"><div><h3>${date.format(session.at)} · ${days.find(day => day.id === session.day).title}</h3>
         <p>${integer.format(measure(session))} ${unit} · ${session.sets.length} serie</p></div>
         <ul>${session.sets.map(set => `<li>${seriesText(set)}</li>`).join('')}</ul></article>`).join('')}</section>`;
   drawTrend();

@@ -11,7 +11,6 @@
   --mint: #abe9c1;
   --mint-text: #103c28;
   --optional: #634e92;
-  --optional-soft: #f2edf8;
   --danger: #a2333c;
   --shadow: 0 2px 6px #16362608;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -29,7 +28,6 @@
   --mint: #a9edbd;
   --mint-text: #11351e;
   --optional: #d5c7f5;
-  --optional-soft: #31283c;
   --danger: #ffafb7;
   --shadow: 0 2px 6px #0002;
 }
@@ -74,10 +72,8 @@ h1 { font-size: clamp(2.15rem, 5vw, 3.05rem); line-height: 1.04; letter-spacing:
 .days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; }
 .day-tab { text-align: left; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 13px 12px 12px; box-shadow: var(--shadow); }
 .day-tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.day-tab-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 8px; }
-.day-letter { display: grid; place-items: center; height: 27px; width: 27px; border-radius: 8px; font-size: .82rem; font-weight: 760; background: var(--subtle); color: var(--accent); }
-.day-tab[aria-selected="true"] .day-letter { color: var(--mint-text); background: var(--mint); }
-.day-tab.optional .day-letter { background: var(--optional-soft); color: var(--optional); }
+.day-tab-top { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 3px 4px; }
+.day-tab.optional .subtitle { color: var(--optional); }
 .day-tab small { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .day-tab strong, .day-tab .subtitle { display: block; }
 .day-tab strong { font-size: .95rem; }

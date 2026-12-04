@@ -1,5 +1,5 @@
 import { validExercise, validRecord } from './records.js';
-import { modes, movements } from './plan.js';
+import { days, modes, movements } from './plan.js';
 
 const catalogColumns = ['ID', 'Muscolo', 'Movimento', 'Esercizio', 'Attrezzo', 'Carico'];
 const backupVersion = 1;
@@ -64,12 +64,12 @@ export function createBackup(records, exercises, now = Date.now()) {
   for (const { id, data } of archive) {
     if (!data || !id.startsWith('log:')) continue;
     const [, cycle, day, slot, exercise, index] = id.split(':');
-    logs.push([iso(data.at), day, slot, data.name, exercise, Number(index) + 1, modes[data.mode].label,
+    logs.push([iso(data.at), days.find(item => item.id === day).title, slot, data.name, exercise, Number(index) + 1, modes[data.mode].label,
       data.weight, data.reps, cycle]);
   }
   logs.sort((a, b) => b[0].localeCompare(a[0]) || a[5] - b[5]);
-  append('Storico', [['Data (UTC)', 'Giorno', 'Slot', 'Esercizio', 'ID esercizio', 'Serie', 'Modalità',
-    'Peso (kg)', 'Ripetizioni', 'Sessione'], ...logs], [27, 9, 22, 38, 28, 8, 24, 12, 12, 38], true);
+  append('Storico', [['Data (UTC)', 'Allenamento', 'Slot', 'Esercizio', 'ID esercizio', 'Serie', 'Modalità',
+    'Peso (kg)', 'Ripetizioni', 'Sessione'], ...logs], [27, 30, 22, 38, 28, 8, 24, 12, 12, 38], true);
   const favorites = archive.filter(({ id, data }) => id.startsWith('fav:') && data === true)
     .map(({ id }) => [id.slice(4), exercises.get(id.slice(4))?.name ?? id.slice(4)]);
   append('Preferiti', [['ID esercizio', 'Esercizio'], ...favorites], [42, 42], true);

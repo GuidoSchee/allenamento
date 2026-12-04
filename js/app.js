@@ -400,8 +400,9 @@ byId('week-reset').addEventListener('click', () => showConfirm('Nuova settimana?
   }));
 byId('day-reset').addEventListener('click', () => {
   const { day } = state;
+  const { title } = days.find(item => item.id === day);
   const id = keys.day(day);
-  showConfirm('Azzera giorno ' + day + '?', 'Le spunte di questo giorno ripartono da zero. Le serie registrate restano nello storico.',
+  showConfirm('Azzera questo allenamento?', 'Le spunte di «' + title + '» ripartono da zero. Le serie registrate restano nello storico.',
     'Azzera giorno', async () => {
       if (await save([keys.week, id], current =>
         [[id, { week: current.get(keys.week)?.data ?? initialCycle, cycle: crypto.randomUUID() }]])) {

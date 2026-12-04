@@ -1,13 +1,13 @@
 # FlexRep 4.0
 
-FlexRep aggiorna **Allenamento 3.0** a partire da `allenamento-github-v3.zip`. La scheda mantiene l’ordine A–C–B–D, i 26 movimenti, i gruppi muscolari e il giorno D facoltativo a intensità moderata.
+FlexRep aggiorna **Allenamento 3.0** a partire da `allenamento-github-v3.zip`. La scheda propone quattro allenamenti, con 26 movimenti e una seduta facoltativa a intensità moderata.
 
-| Giorno | Allenamento | Movimenti | Serie iniziali |
-| --- | --- | ---: | ---: |
-| A | Dorso e bicipiti | 6 | 18 |
-| C | Gambe e richiamo upper | 7 | 21 |
-| B | Petto, spalle e tricipiti | 7 | 22 |
-| D | Gambe e addominali (facoltativo) | 6 | 18 |
+| Allenamento | Movimenti | Serie iniziali |
+| --- | ---: | ---: |
+| Dorso e bicipiti | 6 | 18 |
+| Gambe e richiamo upper | 7 | 21 |
+| Petto, spalle e tricipiti | 7 | 22 |
+| Gambe e addominali (facoltativo) | 6 | 18 |
 
 ## Uso
 

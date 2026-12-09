@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInThisContext } from 'node:vm';
 import { test } from 'node:test';
+import { readRoutine, resolveRoutine, routineKey, starterRoutine } from '../js/routine.js';
+import { seriesRows, seriesToSave } from '../js/series.js';
 import { days } from '../js/plan.js';
 import { createBackup, readBackup, readCatalog } from '../js/excel.js';
 import { completeRow, getCycle, history, isNewer, keys, metrics, validRecord } from '../js/records.js';
@@ -14,6 +16,49 @@ const cycle = '22222222-2222-4222-8222-222222222222';
 const nextCycle = '33333333-3333-4333-8333-333333333333';
 const record = (id, data, clock = 1796400000000) => ({ id, data, clock, writer });
 const asMap = list => new Map(list.map(row => [row.id, row]));
+
+test('propone peso e ripetizioni in ordine, con correzioni e salvataggio parziale', () => {
+  const exercise = catalog.get('lat-machine');
+  const pending = seriesRows([{ weight: 40, reps: null }, undefined, undefined], exercise);
+  assert.deepEqual(pending.map(row => row.weight), [40, 40, 40]);
+  assert.deepEqual(pending.map(row => row.repsEnabled), [true, false, false]);
+  const values = [{ weight: 40, reps: 8 }, undefined, undefined];
+  assert.deepEqual(seriesRows(values, exercise).map(row => row.reps), [8, 7, 6]);
+  values[1] = { weight: 35, reps: 9, weightSet: true, repsSet: true };
+  assert.deepEqual(seriesRows(values, exercise).map(({ weight, reps }) => [weight, reps]), [[40, 8], [35, 9], [40, 8]]);
+  values[1].reps = null;
+  assert.equal(seriesRows(values, exercise)[2].repsEnabled, false);
+  const saved = seriesToSave(values, exercise, [], 1000, 'Dorso');
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0][1].workout, 'Dorso');
+  assert.deepEqual(seriesToSave(values, exercise, [saved[0][1]], 1001, 'Dorso'), []);
+  const bodyweight = catalog.get('trazioni');
+  const short = seriesRows([{ weight: null, reps: 2 }, undefined, undefined], bodyweight);
+  assert.ok(short[0].repsEnabled);
+  assert.deepEqual(short.map(row => row.reps), [2, 1, null]);
+});
+
+test('conserva scheda personalizzata e sessioni anche negli export', () => {
+  const starter = starterRoutine();
+  const id = 'giorno-11111111111111111111111111111111';
+  const slot = id + ':mov-22222222222222222222222222222222';
+  const routine = { title: 'Scheda personale', days: [{ id, title: 'Seduta del venerdì', optional: false,
+    items: [{ id: slot, sets: 2, movement: 'chest-horizontal' }] }, starter.days[0]] };
+  const data = JSON.stringify(routine);
+  assert.deepEqual(readRoutine(data), routine);
+  assert.equal(resolveRoutine(data).days[0].items[0].title, 'Spinta orizzontale');
+  assert.equal(readRoutine(JSON.stringify({ ...routine, days: [routine.days[0], routine.days[0]] })), null);
+  const stored = [
+    record(routineKey, data),
+    record(keys.row(slot, 'panca-piana-bil', 1), { weight: 39, reps: null, repsSet: true }),
+    record(keys.log(cycle, slot, 'panca-piana-bil', 0), {
+      name: 'Panca piana bilanciere', mode: 'total', weight: 40, reps: 8, at: 1796399999000, workout: 'Seduta del venerdì',
+    }),
+  ];
+  assert.ok(stored.every(validRecord));
+  assert.deepEqual(readBackup(createBackup(asMap(stored), catalog)), stored);
+  assert.equal(history(asMap(stored.slice(1)), 'panca-piana-bil')[0].workout, 'Seduta del venerdì');
+});
 
 test('mantiene la scheda 3.0 e ogni slot ha varianti Excel', () => {
   assert.deepEqual(days.map(day => day.id), ['A', 'C', 'B', 'D']);

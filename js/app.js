@@ -1,6 +1,9 @@
 import * as config from '../firebase-config.js';
-import { days, MAX_SETS, slots } from './plan.js';
-import { completeRow, getCycle, initialCycle, isNewer, keys, validExercise } from './records.js';
+import { MAX_SETS } from './plan.js';
+import { getCycle, initialCycle, isNewer, keys, validExercise } from './records.js';
+import { resolveRoutine, routineKey } from './routine.js';
+import { setupRoutineEditor } from './routine-editor.js';
+import { seriesRows, seriesToSave } from './series.js';
 import { legacyState, openStorage } from './storage.js';
 import { createBackup, downloadBackup, fetchCatalog, readBackup } from './excel.js';
 import { startGoogleSignIn } from './google-signin.js';
@@ -9,6 +12,7 @@ import { byId, isFavorite, refreshRoutineStatus, renderCatalog, renderProgress, 
 const { firebaseConfig, googleOAuthClientId } = config;
 const state = {
   records: new Map(), exercises: new Map(), view: 'routine', day: 'A', expanded: new Set(),
+  routine: resolveRoutine(),
   progressId: '', progressMode: '', scope: null, user: null, version: 0,
 };
 let storage;
@@ -25,7 +29,8 @@ let switching = false;
 let initializing = true;
 let fatal = false;
 const views = ['routine', 'progress', 'catalog'];
-const validDay = day => days.some(item => item.id === day);
+const activeDay = () => state.routine.days.find(item => item.id === state.day);
+const findSlot = element => activeDay()?.items.find(item => item.id === element.closest('[data-slot]')?.dataset.slot);
 const unavailable = () => switching || !state.scope;
 
 function toast(message) {
@@ -112,15 +117,18 @@ function updateExercises() {
 
 function applyRecords(records) {
   let custom = false;
+  let routine = false;
   for (const record of records) {
     const previous = state.records.get(record.id);
     if (isNewer(record, previous) || (previous?.pending === 2 && record.pending === 0)
         || (previous?.clock === record.clock && previous.writer === record.writer)) {
       state.records.set(record.id, record);
       if (record.id.startsWith('custom:')) custom = true;
+      if (record.id === routineKey) routine = true;
     }
   }
   if (custom) updateExercises();
+  if (routine) updateRoutine(state.day);
 }
 
 const dayKey = scope => 'flexrep-day:' + scope;
@@ -130,6 +138,13 @@ function savedDay(scope) {
 function setDay(day) {
   state.day = day;
   try { localStorage.setItem(dayKey(state.scope), day); } catch { /* Navigation still works. */ }
+}
+
+function updateRoutine(previousDay) {
+  state.routine = resolveRoutine(state.records.get(routineKey)?.data);
+  const day = state.routine.days.find(item => item.id === previousDay) ?? state.routine.days[0];
+  setDay(day.id);
+  if (!day.items.some(slot => state.expanded.has(slot.id))) state.expanded.add(day.items[0].id);
 }
 
 async function switchUser(user, migratedDay) {
@@ -167,10 +182,8 @@ async function switchUser(user, migratedDay) {
     state.scope = scope;
     state.records = new Map(records.map(record => [record.id, record]));
     updateExercises();
-    const previousDay = savedDay(scope) ?? migratedDay;
-    setDay(validDay(previousDay) ? previousDay : 'A');
-    const first = days.find(day => day.id === state.day).items[0].id;
-    state.expanded = new Set([first]);
+    state.expanded = new Set();
+    updateRoutine(savedDay(scope) ?? migratedDay);
     state.progressId = '';
     state.progressMode = '';
     state.view = 'routine';
@@ -222,9 +235,8 @@ async function save(ids, build, repaintNow = true) {
 
 function selectDay(day, focus = false) {
   setDay(day);
-  if (!days.find(item => item.id === day).items.some(slot => state.expanded.has(slot.id))) {
-    state.expanded.add(days.find(item => item.id === day).items[0].id);
-  }
+  const { items } = activeDay();
+  if (!items.some(slot => state.expanded.has(slot.id))) state.expanded.add(items[0].id);
   renderView();
   if (focus) byId('tab-' + day).focus();
 }
@@ -252,45 +264,51 @@ function fieldValue(field) {
 }
 
 function editRow(field, slot) {
-  const { exercise } = slotInfo(state, slot);
-  if (!exercise) return;
-  const { field: name, index } = field.dataset;
-  const rowKey = keys.row(slot.id, exercise.id, index);
-  const date = Date.now();
-  const weekKey = keys.week;
-  const dayKey = keys.day(state.day);
-  const logKey = keys.log(getCycle(state.records, state.day), slot.id, exercise.id, index);
-  const isCheck = name === 'done';
-  const value = isCheck ? field.checked : fieldValue(field);
-  if (value === undefined) return;
-  void save([rowKey, logKey, weekKey, dayKey], current => {
-    if (logKey !== keys.log(getCycle(current, slot.id[0]), slot.id, exercise.id, index)) {
-      throw new Error('La sessione è cambiata. Riapri il movimento e riprova.');
+  const { exercise, count } = slotInfo(state, slot);
+  const { field: name } = field.dataset;
+  const index = Number(field.dataset.index);
+  const value = fieldValue(field);
+  if (!exercise || field.disabled || value === undefined || !Number.isInteger(index) || index < 0 || index >= count) return;
+  const ids = Array.from({ length: index + 1 }, (_, i) => keys.row(slot.id, exercise.id, i));
+  const rowKey = ids[index];
+  void save(ids, current => {
+    const drafts = ids.map(id => current.get(id)?.data);
+    if (!seriesRows(drafts, exercise)[index][name + 'Enabled']) return [];
+    const row = drafts[index] ?? { weight: null, reps: null };
+    if (row[name] === value && (index === 0 || row[name + 'Set'])) return [];
+    return [[rowKey, { ...row, [name]: value, ...(index > 0 ? { [name + 'Set']: true } : {}) }]];
+  }, false);
+}
+
+async function saveSeries(button, slot, exercise, count, cycle) {
+  const { id: day, title } = activeDay();
+  const draftIds = Array.from({ length: count }, (_, i) => keys.row(slot.id, exercise.id, i));
+  const logIds = draftIds.map((_, i) => keys.log(cycle, slot.id, exercise.id, i));
+  const dayId = keys.day(day);
+  const countId = keys.count(slot.id, exercise.id);
+  button.disabled = true;
+  const result = await save([keys.week, dayId, countId, ...draftIds, ...logIds], current => {
+    if (getCycle(current, day) !== cycle || (current.get(countId)?.data ?? slot.sets) !== count) {
+      throw new Error('Nel frattempo è cambiato l’allenamento. Riaprilo e riprova.');
     }
-    const row = current.get(rowKey)?.data ?? { weight: null, reps: null };
-    const completed = current.get(logKey)?.data;
-    if (isCheck) {
-      if (!value) return completed ? [[logKey, null]] : [];
-      const log = completeRow(row, exercise, completed?.at ?? date);
-      if (!log) {
-        field.checked = false;
-        toast(exercise.mode === 'bodyweight' ? 'Inserisci le ripetizioni prima di spuntare la serie.'
-          : 'Inserisci peso e ripetizioni prima di spuntare la serie.');
-        return [];
-      }
-      return [[logKey, log]];
-    }
-    if (row[name] === value) return [];
-    const updated = { ...row, [name]: value };
-    if (!completed) return [[rowKey, updated]];
-    const log = completeRow(updated, exercise, completed.at);
-    return log ? [[rowKey, updated], [logKey, log]] : [];
-  }, false).then(result => {
-    if (!result && state.view === 'routine' && !unavailable()) renderView();
-  });
+    return seriesToSave(draftIds.map(id => current.get(id)?.data), exercise,
+      logIds.map(id => current.get(id)?.data), Date.now(), title).map(([i, value]) => [logIds[i], value]);
+  }, false);
+  if (result?.length) toast(result.length === 1 ? 'Serie salvata.' : result.length + ' serie salvate.');
+  else if (button.isConnected) refreshRoutineStatus(state);
 }
 
 setupViews();
+setupRoutineEditor({
+  current: () => state.records.get(routineKey)?.data,
+  save: (previous, next) => save([routineKey], current => {
+    if (current.get(routineKey)?.data !== previous) {
+      throw new Error('La scheda è stata modificata su un altro dispositivo. Chiudi questa finestra e riaprila.');
+    }
+    return [[routineKey, next]];
+  }),
+  saved: () => toast('Scheda personale salvata.'),
+});
 setScope();
 byId('theme').value = window.flexrepTheme.choice;
 byId('theme').addEventListener('change', event => window.flexrepTheme.select(event.target.value));
@@ -307,9 +325,10 @@ for (const button of document.querySelectorAll('[data-view]')) button.addEventLi
 });
 byId('days').addEventListener('click', event => {
   const button = event.target.closest('[data-day]');
-  if (button && !unavailable()) selectDay(button.dataset.day);
+  if (button && !unavailable()) selectDay(button.dataset.day, true);
 });
 byId('days').addEventListener('keydown', event => {
+  const { days } = state.routine;
   const i = days.findIndex(day => day.id === state.day);
   const destinations = { ArrowRight: (i + 1) % days.length, ArrowLeft: (i + days.length - 1) % days.length,
     Home: 0, End: days.length - 1 };
@@ -324,7 +343,7 @@ byId('items').addEventListener('toggle', event => {
 }, true);
 byId('items').addEventListener('change', event => {
   const { target } = event;
-  const slot = slots.get(target.closest('[data-slot]')?.dataset.slot);
+  const slot = findSlot(target);
   if (!slot) return;
   if (target.matches('[data-exercise]') && target.value) {
     if (!slotInfo(state, slot).compatible.some(item => item.id === target.value)) return;
@@ -332,20 +351,19 @@ byId('items').addEventListener('change', event => {
       if (result) document.querySelector('[data-slot="' + slot.id + '"] [data-exercise]')?.focus();
     });
   }
-  if (target.dataset.field === 'done') editRow(target, slot);
 });
 byId('items').addEventListener('input', event => {
   const { target } = event;
   if (!['weight', 'reps'].includes(target.dataset.field)) return;
-  const slot = slots.get(target.closest('[data-slot]')?.dataset.slot);
+  const slot = findSlot(target);
   if (slot) editRow(target, slot);
 });
 byId('items').addEventListener('focusout', event => {
   const { target } = event;
   if (['weight', 'reps'].includes(target.dataset.field)) {
-    const slot = slots.get(target.closest('[data-slot]')?.dataset.slot);
+    const slot = findSlot(target);
     const row = slot && slotInfo(state, slot).rows[Number(target.dataset.index)];
-    if (fieldValue(target) === undefined || (target.value === '' && row?.done)) {
+    if (fieldValue(target) === undefined) {
       target.value = String(row?.[target.dataset.field] ?? '').replace('.', ',');
     }
   }
@@ -354,11 +372,31 @@ byId('items').addEventListener('focusout', event => {
   });
 });
 byId('items').addEventListener('click', event => {
-  const button = event.target.closest('[data-count], [data-history]');
+  const button = event.target.closest('[data-count], [data-history], [data-save-series], [data-undo-series]');
   if (!button) return;
-  const slot = slots.get(button.closest('[data-slot]').dataset.slot);
-  const { exercise, count, cycle } = slotInfo(state, slot);
+  const slot = findSlot(button);
+  if (!slot) return;
+  const { exercise, count, cycle, rows } = slotInfo(state, slot);
   if (!exercise) return;
+  if (Object.hasOwn(button.dataset, 'saveSeries')) {
+    void saveSeries(button, slot, exercise, count, cycle);
+    return;
+  }
+  if (Object.hasOwn(button.dataset, 'undoSeries')) {
+    const index = rows.findLastIndex(row => row.done);
+    if (index < 0) return;
+    const { day } = state;
+    const log = keys.log(cycle, slot.id, exercise.id, index);
+    const previous = state.records.get(log);
+    void save([keys.week, keys.day(day), log], current => {
+      const saved = current.get(log);
+      if (getCycle(current, day) !== cycle || saved?.clock !== previous?.clock || saved?.writer !== previous?.writer) {
+        throw new Error('Nel frattempo è cambiato l’allenamento. Riaprilo e riprova.');
+      }
+      return saved?.data ? [[log, null]] : [];
+    }, false).then(result => { if (result?.length) toast('Ultima serie salvata annullata.'); });
+    return;
+  }
   if (button.dataset.history) {
     state.view = 'progress';
     state.progressId = exercise.id;
@@ -395,22 +433,21 @@ document.addEventListener('click', event => {
 });
 
 byId('week-reset').addEventListener('click', () => showConfirm('Nuova settimana?',
-  'Le spunte dei quattro giorni ripartono da zero. Le serie registrate restano nello storico e ritroverai i carichi e le ripetizioni inseriti.',
+  'Riparti con una nuova settimana. Le serie registrate restano nello storico e ritroverai i carichi e le ripetizioni inseriti.',
   'Inizia settimana', async () => {
     if (await save([keys.week], () => [[keys.week, crypto.randomUUID()]], false)) {
-      selectDay('A');
+      selectDay(state.routine.days[0].id);
       toast('Nuova settimana iniziata.');
     }
   }));
 byId('day-reset').addEventListener('click', () => {
-  const { day } = state;
-  const { title } = days.find(item => item.id === day);
+  const { id: day, title } = activeDay();
   const id = keys.day(day);
-  showConfirm('Azzera questo allenamento?', 'Le spunte di «' + title + '» ripartono da zero. Le serie registrate restano nello storico.',
+  showConfirm('Azzera questo allenamento?', 'Avvia una nuova sessione per «' + title + '». Le serie registrate restano nello storico.',
     'Azzera giorno', async () => {
       if (await save([keys.week, id], current =>
         [[id, { week: current.get(keys.week)?.data ?? initialCycle, cycle: crypto.randomUUID() }]])) {
-        toast('Spunte del giorno azzerate.');
+        toast('Nuova sessione iniziata.');
       }
     });
 });

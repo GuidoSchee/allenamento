@@ -1,5 +1,6 @@
 import { validExercise, validRecord } from './records.js';
-import { days, modes, movements } from './plan.js';
+import { modes, movements } from './plan.js';
+import { resolveRoutine, routineKey, workoutTitle } from './routine.js';
 
 const catalogColumns = ['ID', 'Muscolo', 'Movimento', 'Esercizio', 'Attrezzo', 'Carico'];
 const backupVersion = 1;
@@ -58,13 +59,14 @@ export function createBackup(records, exercises, now = Date.now()) {
     XLSX.utils.book_append_sheet(book, sheet, name);
   }
   const archive = [...records.values()];
+  const routine = resolveRoutine(records.get(routineKey)?.data);
   if (archive.length > maxBackupRows) throw new Error('Il diario supera il limite di righe per un backup.');
   append('Backup', [['FlexRep', backupVersion], ['Creato il (UTC)', iso(now)]], [24, 31]);
   const logs = [];
   for (const { id, data } of archive) {
     if (!data || !id.startsWith('log:')) continue;
     const [, cycle, day, slot, exercise, index] = id.split(':');
-    logs.push([iso(data.at), days.find(item => item.id === day).title, slot, data.name, exercise, Number(index) + 1, modes[data.mode].label,
+    logs.push([iso(data.at), workoutTitle(day, routine, data.workout), slot, data.name, exercise, Number(index) + 1, modes[data.mode].label,
       data.weight, data.reps, cycle]);
   }
   logs.sort((a, b) => b[0].localeCompare(a[0]) || a[5] - b[5]);

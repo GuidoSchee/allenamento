@@ -4,11 +4,13 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { keys } from '../js/records.js';
+import { routineKey, starterRoutine } from '../js/routine.js';
 
 const jar = process.env.FLEXREP_FIRESTORE_JAR;
 if (!jar) throw new Error('Imposta FLEXREP_FIRESTORE_JAR con il percorso dell’emulatore Firestore.');
 const port = '8187';
 const project = 'demo-flexrep-tests';
+const exampleRoutine = title => JSON.stringify({ ...starterRoutine(), title });
 const host = 'http://127.0.0.1:' + port;
 const emulator = spawn('java', ['-Duser.language=en', '-Duser.country=US', '-jar', jar, '--host', '127.0.0.1', '--port', port,
   '--project_id', project, '--single_project_mode', 'true',
@@ -83,7 +85,8 @@ async function browserSync(alice, bob) {
           status: (kind, error) => { window.syncTestStatus = kind; window.syncTestError = error?.message; },
         });
         window.syncTest = {
-          favorite: async id => { await storage.mutate(scope, [id], () => [[id, true]]); sync.kick(); },
+          write: async (id, value) => { await storage.mutate(scope, [id], () => [[id, value]]); sync.kick(); },
+          value: async id => (await storage.load(scope)).find(record => record.id === id)?.data,
           has: async id => (await storage.load(scope)).some(record => record.id === id && record.data),
           queued: async id => (await storage.pending(scope)).some(record => record.id === id),
         };
@@ -95,15 +98,19 @@ async function browserSync(alice, bob) {
     const first = await device(alice);
     const second = await device(alice);
     const separate = await device(bob);
-    await first.page.evaluate(id => window.syncTest.favorite(id), favorite);
+    await first.page.evaluate(id => window.syncTest.write(id, true), favorite);
     await second.page.waitForFunction(id => window.syncTest.has(id), favorite);
     assert.ok(!(await separate.page.evaluate(id => window.syncTest.has(id), favorite)));
     await first.context.setOffline(true);
-    await first.page.evaluate(id => window.syncTest.favorite(id), offlineFavorite);
+    await first.page.evaluate(id => window.syncTest.write(id, true), offlineFavorite);
+    const updated = exampleRoutine('Scheda salvata offline');
+    await first.page.evaluate(([id, value]) => window.syncTest.write(id, value), [routineKey, updated]);
     assert.ok(await first.page.evaluate(id => window.syncTest.queued(id), offlineFavorite));
     assert.ok(!(await second.page.evaluate(id => window.syncTest.has(id), offlineFavorite)));
     await first.context.setOffline(false);
     await second.page.waitForFunction(id => window.syncTest.has(id), offlineFavorite);
+    await second.page.waitForFunction(async ([id, value]) => await window.syncTest.value(id) === value, [routineKey, updated]);
+    assert.equal(await separate.page.evaluate(id => window.syncTest.value(id), routineKey), undefined);
     await first.page.waitForFunction(async id => !(await window.syncTest.queued(id)), offlineFavorite);
     console.log('Sincronizzazione: modifiche condivise dallo stesso UID, separazione e invio della coda offline verificati.');
   } finally {
@@ -146,6 +153,17 @@ try {
   await check('PATCH', alice, alice, log, 200, { ...payload, clock: clock + 1, data: null });
   await check('PATCH', alice, alice, keys.week, 200, { ...payload, data: secondWriter });
   await check('PATCH', alice, alice, keys.day('A'), 200, { ...payload, data: { week: secondWriter, cycle: writer } });
+  await check('PATCH', alice, alice, routineKey, 200, { ...payload, data: exampleRoutine('Scheda iniziale di Alice') });
+  await check('PATCH', bob, alice, routineKey, 403, { ...payload, clock: clock + 1, data: exampleRoutine('Scheda Bob') });
+  await check('GET', bob, alice, routineKey, 403);
+  await check('PATCH', alice, alice, routineKey, 403, { ...payload, clock: clock + 1, data: 'x'.repeat(26001) });
+  const customDay = 'giorno-11111111111111111111111111111111';
+  const customSlot = customDay + ':mov-22222222222222222222222222222222';
+  await check('PATCH', alice, alice, keys.day(customDay), 200, { ...payload, data: { week: secondWriter, cycle: writer } });
+  await check('PATCH', alice, alice, keys.row(customSlot, 'lat-machine', 1), 200,
+    { ...payload, data: { weight: 42, reps: null, repsSet: true } });
+  await check('PATCH', alice, alice, keys.log('prima', customSlot, 'lat-machine', 0), 200,
+    { ...payload, data: { ...workout, workout: 'Seduta del venerdì' } });
   console.log('Firestore: accesso per UID, validazione, revisioni e rimozione logica verificati nell’emulatore.');
   if (process.env.FLEXREP_PLAYWRIGHT) await browserSync(alice, bob);
 } catch (error) {

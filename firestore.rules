@@ -28,17 +28,23 @@ service cloud.firestore {
     function clock(value) {
       return value is int && value > 0 && value <= 8640000000000000;
     }
+    function dayPattern() {
+      return '([ACBD]|giorno-[a-f0-9]{32})';
+    }
     function validValue(id, value) {
       return (id == 'week' && cycle(value))
-        || (id.matches('^day:[ACBD]$') && value is map && value.keys().hasOnly(['week', 'cycle'])
+        || (id == 'routine' && value is string && value.size() > 0 && value.size() <= 26000)
+        || (id.matches('^day:' + dayPattern() + '$') && value is map && value.keys().hasOnly(['week', 'cycle'])
             && cycle(value.week) && cycle(value.cycle))
-        || (id.matches('^select:[ACBD]:[a-z0-9-]+$') && token(value))
-        || (id.matches('^count:[ACBD]:[a-z0-9-]+:[a-z0-9-]+$') && value is int && value >= 1 && value <= 20)
-        || (id.matches('^row:[ACBD]:[a-z0-9-]+:[a-z0-9-]+:(0|[1-9]|1[0-9])$')
-            && value is map && value.keys().hasOnly(['weight', 'reps'])
+        || (id.matches('^select:' + dayPattern() + ':[a-z0-9-]+$') && token(value))
+        || (id.matches('^count:' + dayPattern() + ':[a-z0-9-]+:[a-z0-9-]+$') && value is int && value >= 1 && value <= 20)
+        || (id.matches('^row:' + dayPattern() + ':[a-z0-9-]+:[a-z0-9-]+:(0|[1-9]|1[0-9])$')
+            && value is map && value.keys().hasOnly(['weight', 'reps', 'weightSet', 'repsSet'])
+            && value.get('weightSet', false) is bool && value.get('repsSet', false) is bool
             && (value.weight == null || weight(value.weight)) && (value.reps == null || reps(value.reps)))
-        || (id.matches('^log:[a-z0-9-]+:[ACBD]:[a-z0-9-]+:[a-z0-9-]+:(0|[1-9]|1[0-9])$')
-            && (value == null || (value is map && value.keys().hasOnly(['at', 'mode', 'name', 'reps', 'weight'])
+        || (id.matches('^log:[a-z0-9-]+:' + dayPattern() + ':[a-z0-9-]+:[a-z0-9-]+:(0|[1-9]|1[0-9])$')
+            && (value == null || (value is map && value.keys().hasOnly(['at', 'mode', 'name', 'reps', 'weight', 'workout'])
+            && value.get('workout', 'Allenamento') is string && value.get('workout', 'Allenamento').size() <= 60
             && clock(value.at) && mode(value.mode) && name(value.name) && reps(value.reps)
             && ((value.mode == 'bodyweight' && value.weight == null)
                 || (value.mode != 'bodyweight' && weight(value.weight))))))

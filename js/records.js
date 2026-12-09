@@ -1,4 +1,5 @@
 import { MAX_SETS, modes, movements, slots } from './plan.js';
+import { readRoutine, routineKey, validDayId, validSlotId } from './routine.js';
 
 export const initialCycle = 'prima';
 export const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -39,23 +40,29 @@ export function validRecord(record) {
       || !timestamp(record.clock) || !uuidValid(record.writer)) return false;
   const { id, data } = record;
   const [kind, ...parts] = id.split(':');
+  if (id === routineKey) return Boolean(readRoutine(data));
   if (kind === 'week') return !parts.length && cycleId(data);
-  if (kind === 'day') return parts.length === 1 && /^[ACBD]$/.test(parts[0])
+  if (kind === 'day') return parts.length === 1 && validDayId(parts[0])
     && fields(data, ['week', 'cycle']) && cycleId(data.week) && cycleId(data.cycle);
   if (kind === 'fav') return parts.length === 1 && idPattern.test(parts[0]) && typeof data === 'boolean';
   if (kind === 'custom') return parts.length === 1 && /^custom-/.test(parts[0])
     && validExercise(data) && data.id === parts[0];
   const [cycle, day, slot, exercise, index] = kind === 'log' || kind === 'legacy' ? parts : [null, ...parts];
-  if (!slots.has(slotKey(day, slot))) return false;
+  if (!validSlotId(day, slot)) return false;
   if (kind === 'select') return parts.length === 2 && isId(data);
-  if (kind === 'legacy') return parts.length === 3 && cycleId(cycle) && data === true;
+  if (kind === 'legacy') return parts.length === 3 && slots.has(slotKey(day, slot)) && cycleId(cycle) && data === true;
   if (!isId(exercise)) return false;
   if (kind === 'count') return parts.length === 3 && Number.isInteger(data) && data >= 1 && data <= MAX_SETS;
   if (!/^\d+$/.test(index) || Number(index) >= MAX_SETS || String(Number(index)) !== index) return false;
-  if (kind === 'row') return parts.length === 4 && fields(data, ['weight', 'reps'])
+  if (kind === 'row') return parts.length === 4 && object(data)
+    && Object.keys(data).every(key => ['weight', 'reps', 'weightSet', 'repsSet'].includes(key))
+    && ['weightSet', 'repsSet'].every(key => !Object.hasOwn(data, key) || typeof data[key] === 'boolean')
     && (data.weight === null || weightValid(data.weight)) && (data.reps === null || repsValid(data.reps));
   if (kind !== 'log' || parts.length !== 5 || !cycleId(cycle)) return false;
-  return data === null || (fields(data, ['at', 'mode', 'name', 'reps', 'weight']) && timestamp(data.at) && isMode(data.mode)
+  return data === null || (object(data)
+    && Object.keys(data).every(key => ['at', 'mode', 'name', 'reps', 'weight', 'workout'].includes(key))
+    && (!Object.hasOwn(data, 'workout') || (typeof data.workout === 'string' && data.workout.trim().length > 0 && data.workout.length <= 60))
+    && timestamp(data.at) && isMode(data.mode)
     && typeof data.name === 'string' && data.name.trim().length > 0 && data.name.length <= 100
     && repsValid(data.reps) && (data.mode === 'bodyweight' ? data.weight === null : weightValid(data.weight)));
 }
@@ -85,8 +92,9 @@ export function history(records, exerciseId, excluded) {
     if (exercise !== exerciseId || (cycle + ':' + day + ':' + slot) === excluded) continue;
     // A resumed workout can span calendar days. Group it by workout, not by date.
     const sessionId = [cycle, day, slot, data.mode].join(':');
-    if (!sessions.has(sessionId)) sessions.set(sessionId, { at: data.at, day, sets: [], mode: data.mode });
+    if (!sessions.has(sessionId)) sessions.set(sessionId, { at: data.at, day, sets: [], mode: data.mode, workout: data.workout });
     const session = sessions.get(sessionId);
+    if (data.workout && (!session.workout || data.at >= session.at)) session.workout = data.workout;
     session.at = Math.max(session.at, data.at);
     session.sets.push({ ...data, index: Number(index) });
   }

@@ -1,5 +1,7 @@
-import { days, modes, movements } from './plan.js';
+import { MAX_SETS, modes, movements } from './plan.js';
 import { getCycle, history, keys, metrics } from './records.js';
+import { workoutTitle } from './routine.js';
+import { seriesRows } from './series.js';
 
 export const byId = id => document.getElementById(id);
 const paths = {
@@ -11,6 +13,9 @@ const paths = {
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5zm9 10-9 5-9-5m18 5-9 5-9-5"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  edit: '<path d="M12 20h9M16 4l4 4L9 19l-5 1 1-5z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
@@ -39,12 +44,6 @@ export function setupViews() {
   byId('custom-move').innerHTML = option('', 'Scegli il movimento')
     + Object.entries(movements).map(([id, [group, label]]) => option(id, group === label ? group : group + ' · ' + label)).join('');
   byId('custom-mode').innerHTML = Object.entries(modes).map(([id, mode]) => option(id, mode.label)).join('');
-  byId('days').innerHTML = days.map(day =>
-    `<button id="tab-${day.id}" class="day-tab ${day.optional ? 'optional' : ''}" role="tab" data-day="${day.id}" aria-controls="session"
-      aria-label="${day.title}${day.optional ? ' (facoltativo)' : ''}">
-      <span class="day-tab-top"><strong>${day.short}</strong><small></small></span>
-      <span class="subtitle">${day.subtitle}</span>
-    </button>`).join('');
   const plot = () => { if (!byId('progress').hidden) drawTrend(); };
   new ResizeObserver(plot).observe(byId('progress'));
   new MutationObserver(plot).observe(document.documentElement, { attributeFilter: ['data-theme'] });
@@ -59,13 +58,11 @@ export function slotInfo(state, slot) {
   const compatible = [...state.exercises.values()].filter(exercise => slot.compatible.includes(exercise.movement));
   const exercise = selection ? compatible.find(item => item.id === selection)
     : slot.compatible.map(move => compatible.find(item => item.movement === move)).find(Boolean);
-  const cycle = getCycle(state.records, slot.id[0]);
+  const cycle = getCycle(state.records, slot.id.split(':')[0]);
   const count = state.records.get(keys.count(slot.id, exercise?.id))?.data ?? slot.sets;
-  const rows = Array.from({ length: count }, (_, index) => {
-    const row = state.records.get(keys.row(slot.id, exercise?.id, index))?.data;
-    const log = state.records.get(keys.log(cycle, slot.id, exercise?.id, index))?.data;
-    return { weight: row?.weight ?? null, reps: row?.reps ?? null, done: Boolean(log) };
-  });
+  const drafts = Array.from({ length: count }, (_, index) => state.records.get(keys.row(slot.id, exercise?.id, index))?.data);
+  const logs = drafts.map((_, index) => state.records.get(keys.log(cycle, slot.id, exercise?.id, index))?.data);
+  const rows = seriesRows(drafts, exercise, logs);
   const legacy = state.records.get(keys.legacy(cycle, slot.id))?.data === true;
   const done = rows.filter(row => row.done).length;
   return { slot, selection, compatible, exercise, cycle, count, rows, done, legacy, complete: legacy || done === count };
@@ -79,29 +76,34 @@ const favoriteButton = (state, exercise) => {
 const seriesText = set => set.mode === 'bodyweight' ? integer.format(set.reps) + ' rip.'
   : integer.format(set.weight) + ' ' + modes[set.mode].unit + ' × ' + integer.format(set.reps);
 const disabled = condition => condition ? ' disabled' : '';
+const fieldText = (row, field) => String(row[field] ?? '').replace('.', ',');
+const saveSeriesLabel = count => count === 1 ? 'Salva 1 serie' : count ? 'Salva ' + count + ' serie' : 'Salva serie';
 
 function renderRows(info) {
   const { exercise, rows, count } = info;
   if (!exercise) return '';
   const mode = modes[exercise.mode];
   const bodyweight = exercise.mode === 'bodyweight';
+  const changed = rows.filter(row => row.changed).length;
   return `<p class="load-mode">${mode.label}</p>
     <div class="set-grid set-header ${bodyweight ? 'bodyweight' : ''}" aria-hidden="true">
-      <span>Serie</span>${bodyweight ? '' : '<span>Peso (kg)</span>'}<span>Ripetizioni</span><span>Fatta</span>
+      <span>Serie</span>${bodyweight ? '' : '<span>Peso (kg)</span>'}<span>Ripetizioni</span>
     </div>
     ${rows.map((row, i) => `<div class="set-grid set-row ${bodyweight ? 'bodyweight' : ''} ${row.done ? 'complete' : ''}">
       <span class="row-index">${i + 1}</span>
       ${bodyweight ? '' : `<input type="text" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="–" data-field="weight"
-        data-index="${i}" value="${row.weight === null ? '' : String(row.weight).replace('.', ',')}" aria-label="${mode.label}, serie ${i + 1}">`}
+        data-index="${i}" value="${fieldText(row, 'weight')}"${disabled(!row.weightEnabled)} aria-label="${mode.label}, serie ${i + 1}">`}
       <input type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="–" data-field="reps"
-        data-index="${i}" value="${row.reps ?? ''}" aria-label="Ripetizioni, serie ${i + 1}">
-      <label class="row-check"><input type="checkbox" data-field="done" data-index="${i}" ${row.done ? 'checked' : ''}
-        aria-label="Completa serie ${i + 1}"></label>
+        data-index="${i}" value="${fieldText(row, 'reps')}"${disabled(!row.repsEnabled)} aria-label="Ripetizioni, serie ${i + 1}">
     </div>`).join('')}
+    <p class="load-mode">${bodyweight ? 'Parti dalle ripetizioni della prima serie.' : 'Parti dal peso della prima serie.'}
+      Controlla i valori proposti e salva le serie svolte.</p>
     <div class="move-actions">
-      <button type="button" class="btn text-btn" data-count="1"${disabled(count >= 20)}>${icon('plus')} Aggiungi serie</button>
+      <button type="button" class="btn primary" data-save-series${disabled(!changed)}>${saveSeriesLabel(changed)}</button>
+      <button type="button" class="btn text-btn" data-count="1"${disabled(count >= MAX_SETS)}>${icon('plus')} Aggiungi serie</button>
       <button type="button" class="btn text-btn" data-count="-1"${disabled(count <= 1 || rows.at(-1)?.done)}>${icon('minus')} Rimuovi ultima</button>
       <button type="button" class="btn text-btn" data-history="${escape(exercise.id)}">Vedi progressi</button>
+      <button type="button" class="btn text-btn" data-undo-series${info.done ? '' : ' hidden'}>Annulla ultima serie salvata</button>
     </div>`;
 }
 
@@ -132,15 +134,17 @@ function renderMovement(state, info) {
 }
 
 export function refreshRoutineStatus(state) {
+  const { days } = state.routine;
   const day = days.find(item => item.id === state.day);
   const daily = new Map(days.map(item => [item.id, item.items.map(slot => slotInfo(state, slot))]));
   const doneByDay = id => daily.get(id).filter(info => info.complete).length;
   const done = doneByDay(day.id);
-  const extra = days.find(item => item.optional);
+  const extra = days.filter(item => item.optional);
   const fixedDays = days.filter(item => !item.optional);
   const fixedDone = fixedDays.filter(item => doneByDay(item.id) === item.items.length).length;
   for (const item of days) {
     const button = byId('tab-' + item.id);
+    if (!button) continue;
     button.setAttribute('aria-selected', String(item.id === day.id));
     button.tabIndex = item.id === day.id ? 0 : -1;
     button.querySelector('small').textContent = doneByDay(item.id) + '/' + item.items.length;
@@ -150,9 +154,11 @@ export function refreshRoutineStatus(state) {
   const activeLog = 'log:' + getCycle(state.records, day.id) + ':' + day.id + ':';
   byId('day-reset').disabled = !daily.get(day.id).some(info => info.legacy)
     && ![...state.records.values()].some(record => record.data && record.id.startsWith(activeLog));
-  byId('week-summary').innerHTML = `<p class="weekly-count"><strong>${fixedDone}/${fixedDays.length}</strong> giorni fissi completati</p>
-    <progress max="${fixedDays.length}" value="${fixedDone}" aria-label="Giorni fissi completati"></progress>
-    <div class="week-row"><span>${extra.title} · facoltativo</span><strong>${doneByDay(extra.id)}/${extra.items.length}</strong></div>`;
+  byId('week-summary').innerHTML = (fixedDays.length
+    ? `<p class="weekly-count"><strong>${fixedDone}/${fixedDays.length}</strong> giorni fissi completati</p>
+      <progress max="${fixedDays.length}" value="${fixedDone}" aria-label="Giorni fissi completati"></progress>` : '')
+    + extra.map(item => `<div class="week-row"><span>${escape(item.title)} · facoltativo</span>
+      <strong>${doneByDay(item.id)}/${item.items.length}</strong></div>`).join('');
   const muscleCounts = new Map();
   for (const info of daily.get(day.id)) {
     const { slot, count, complete } = info;
@@ -171,19 +177,48 @@ export function refreshRoutineStatus(state) {
     info.rows.forEach((row, index) => {
       if (!rowFields[index]) return;
       rowFields[index].classList.toggle('complete', row.done);
-      rowFields[index].querySelector('[data-field="done"]').checked = row.done;
+      for (const field of rowFields[index].querySelectorAll('[data-field]')) {
+        const name = field.dataset.field;
+        if (document.activeElement !== field) field.value = fieldText(row, name);
+        field.disabled = !row[name + 'Enabled'];
+        const proposed = name === 'weight' ? row.suggestedWeight : row.suggestedReps;
+        field.classList.toggle('suggested', proposed);
+        field.title = proposed ? 'Valore proposto' : '';
+      }
     });
+    const save = card.querySelector('[data-save-series]');
+    if (save) {
+      const count = info.rows.filter(row => row.changed).length;
+      save.textContent = saveSeriesLabel(count);
+      save.disabled = !count;
+    }
     const remove = card.querySelector('[data-count="-1"]');
     if (remove) remove.disabled = info.count <= 1 || Boolean(info.rows.at(-1)?.done);
+    const undo = card.querySelector('[data-undo-series]');
+    if (undo) undo.hidden = !info.done;
   }
 }
 
 export function renderRoutine(state) {
+  const { days, title } = state.routine;
   const day = days.find(item => item.id === state.day);
   const workout = day.items.map(slot => slotInfo(state, slot));
+  byId('routine-title').textContent = title;
+  const optional = days.filter(item => item.optional).length;
+  const fixed = days.length - optional;
+  byId('routine-description').textContent = [
+    fixed ? fixed + (fixed === 1 ? ' allenamento fisso' : ' allenamenti fissi') : '',
+    optional ? optional + (optional === 1 ? ' facoltativo' : ' facoltativi') : '',
+  ].filter(Boolean).join(' e ') + '.';
+  byId('days').innerHTML = days.map(item =>
+    `<button id="tab-${item.id}" class="day-tab ${item.optional ? 'optional' : ''}" role="tab" data-day="${item.id}" aria-controls="session"
+      aria-label="${escape(item.title)}${item.optional ? ' (facoltativo)' : ''}">
+      <span class="day-tab-top"><strong>${escape(item.short)}</strong><small></small></span>
+      <span class="subtitle">${escape(item.subtitle)}</span>
+    </button>`).join('');
   byId('session').setAttribute('aria-labelledby', 'tab-' + day.id);
   byId('session-heading').innerHTML = `${day.optional ? '<div class="day-label optional">Facoltativo</div>' : ''}
-    <h2>${day.title}</h2><p>${workout.reduce((sum, info) => sum + info.count, 0)} serie totali${day.optional ? ' · Intensità moderata' : ''}</p>`;
+    <h2>${escape(day.title)}</h2><p>${workout.reduce((sum, info) => sum + info.count, 0)} serie totali${day.id === 'D' && day.optional ? ' · Intensità moderata' : ''}</p>`;
   byId('items').innerHTML = workout.map(info => renderMovement(state, info)).join('');
   refreshRoutineStatus(state);
 }
@@ -312,7 +347,7 @@ export function renderProgress(state) {
       <canvas id="trend-chart" role="img" aria-label="Grafico delle ultime ${chartData.length} sessioni. I valori sono elencati nello storico."></canvas>
       <p class="annotation">${unit} · Ultime ${chartData.length} sessioni</p></section>` : ''}
     <section class="panel"><h2>Storico</h2>${selected.map(session =>
-      `<article class="history-entry"><div><h3>${date.format(session.at)} · ${days.find(day => day.id === session.day).title}</h3>
+      `<article class="history-entry"><div><h3>${date.format(session.at)} · ${escape(workoutTitle(session.day, state.routine, session.workout))}</h3>
         <p>${integer.format(measure(session))} ${unit} · ${session.sets.length} serie</p></div>
         <ul>${session.sets.map(set => `<li>${seriesText(set)}</li>`).join('')}</ul></article>`).join('')}</section>`;
   drawTrend();

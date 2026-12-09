@@ -41,9 +41,12 @@
         <div>
           <div class="kicker"><span class="icon" data-icon="dumbbell"></span> Scheda di allenamento</div>
           <h1 id="routine-title">La tua routine</h1>
-          <p>Tre giorni fissi e un allenamento facoltativo.</p>
+          <p id="routine-description"></p>
         </div>
-        <button class="btn new-week" id="week-reset"><span class="icon" data-icon="reset"></span>Nuova settimana</button>
+        <div class="routine-actions">
+          <button class="btn" id="routine-edit"><span class="icon" data-icon="edit"></span>Modifica scheda</button>
+          <button class="btn new-week" id="week-reset"><span class="icon" data-icon="reset"></span>Nuova settimana</button>
+        </div>
       </div>
       <div id="catalog-error" class="notice error" hidden></div>
       <div class="workout-layout">
@@ -127,6 +130,41 @@
     <section class="settings-section" id="install-section" hidden>
       <button class="btn" id="install">Installa FlexRep</button>
     </section>
+  </dialog>
+
+  <dialog id="routine-editor" aria-labelledby="editor-title">
+    <div class="dialog-head"><h2 id="editor-title">Scheda personale</h2><button class="icon-btn" type="button" data-close="routine-editor" aria-label="Chiudi"><span class="icon" data-icon="close"></span></button></div>
+    <form id="routine-form">
+      <label for="edit-routine-title">Nome della scheda</label>
+      <input id="edit-routine-title" maxlength="60" required>
+      <div class="editor-section">
+        <label for="edit-day-select">Allenamento da modificare</label>
+        <select id="edit-day-select"></select>
+        <div class="routine-actions">
+          <button type="button" class="btn" id="edit-day-add">Aggiungi allenamento</button>
+          <button type="button" class="btn text-btn" id="edit-day-up">Sposta prima</button>
+          <button type="button" class="btn text-btn" id="edit-day-down">Sposta dopo</button>
+          <button type="button" class="btn text-btn" id="edit-day-remove">Rimuovi allenamento</button>
+        </div>
+      </div>
+      <div class="editor-section">
+        <label for="edit-day-title">Nome dell’allenamento</label>
+        <input id="edit-day-title" maxlength="60" required>
+        <label class="inline-check edit-optional"><input id="edit-day-optional" type="checkbox"> Allenamento facoltativo</label>
+        <h3>Movimenti</h3>
+        <div id="edit-movements"></div>
+        <div class="editor-add">
+          <label for="edit-movement-select">Movimento da aggiungere</label>
+          <select id="edit-movement-select"></select>
+          <button type="button" class="btn" id="edit-movement-add">Aggiungi movimento</button>
+        </div>
+      </div>
+      <p id="routine-feedback" class="feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn text-btn" id="edit-reset">Carica scheda iniziale</button>
+        <button class="btn primary" type="submit" id="routine-save">Salva scheda</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="custom" aria-labelledby="custom-title">

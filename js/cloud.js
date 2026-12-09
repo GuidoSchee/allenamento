@@ -1,5 +1,4 @@
-import { browserPopupRedirectResolver, GoogleAuthProvider,
-  onAuthStateChanged, signInWithPopup, signOut } from '../vendor/firebase-auth.js';
+import { onAuthStateChanged, signOut } from '../vendor/firebase-auth.js';
 import { collection, doc, initializeFirestore, memoryLocalCache, onSnapshot, runTransaction } from '../vendor/firebase-firestore.js';
 import { initializeFlexRepAuth } from './firebase-session.js';
 import { isNewer, validRecord } from './records.js';
@@ -7,11 +6,8 @@ import { isNewer, validRecord } from './records.js';
 export function connectCloud(config) {
   const { app, auth } = initializeFlexRepAuth(config);
   const firestore = initializeFirestore(app, { localCache: memoryLocalCache() });
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
   return {
     watchUser: callback => onAuthStateChanged(auth, callback),
-    signIn: () => signInWithPopup(auth, provider, browserPopupRedirectResolver),
     signOut: () => signOut(auth),
     sync: (...args) => syncProfile(firestore, auth, ...args),
   };

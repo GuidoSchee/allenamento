@@ -202,8 +202,23 @@ export function refreshRoutineStatus(state) {
 export function renderRoutine(state) {
   const { days, title } = state.routine;
   const day = days.find(item => item.id === state.day);
-  const workout = day.items.map(slot => slotInfo(state, slot));
   byId('routine-title').textContent = title;
+  byId('workout-layout').hidden = !day;
+  byId('routine-empty').hidden = Boolean(day);
+  byId('week-reset').hidden = !day;
+  byId('routine-edit').hidden = !day && state.needsSignIn;
+  byId('routine-edit-label').textContent = day ? 'Modifica scheda' : 'Crea scheda';
+  byId('routine-auth').hidden = !state.needsSignIn;
+  byId('routine-empty-text').textContent = state.needsSignIn
+    ? 'Accedi con Google per creare la tua scheda personale.'
+    : 'Aggiungi il primo allenamento o importa una scheda da Excel.';
+  if (!day) {
+    byId('routine-description').textContent = '';
+    byId('days').replaceChildren();
+    byId('items').replaceChildren();
+    return;
+  }
+  const workout = day.items.map(slot => slotInfo(state, slot));
   const optional = days.filter(item => item.optional).length;
   const fixed = days.length - optional;
   byId('routine-description').textContent = [

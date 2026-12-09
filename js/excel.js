@@ -1,6 +1,7 @@
 import { validExercise, validRecord } from './records.js';
-import { modes, movements } from './plan.js';
-import { resolveRoutine, routineKey, workoutTitle } from './routine.js';
+import { MAX_SETS, modes, movements } from './plan.js';
+import { MAX_DAYS, MAX_MOVEMENTS, newDayId, newMovementId, readRoutine, resolveMovement,
+  resolveRoutine, routineKey, starterRoutine, workoutTitle } from './routine.js';
 
 const catalogColumns = ['ID', 'Muscolo', 'Movimento', 'Esercizio', 'Attrezzo', 'Carico'];
 const backupVersion = 1;
@@ -48,6 +49,74 @@ export async function fetchCatalog() {
   const response = await fetch('./esercizi.xlsx', { cache: 'no-cache' });
   if (!response.ok) throw new Error('Archivio esercizi irraggiungibile.');
   return readCatalog(await response.arrayBuffer());
+}
+
+export const routineMovementLabel = (group, movement) => group === movement ? group : group + ' / ' + movement;
+
+function routineRows(book, name, headers) {
+  const sheet = book.Sheets[name];
+  if (!sheet?.['!ref']) throw new Error('Manca il foglio ' + name + '.');
+  const end = XLSX.utils.decode_range(sheet['!ref']).e.r;
+  if (end > 1000) throw new Error('Troppe righe nel foglio ' + name + '.');
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null,
+    range: { s: { r: 4, c: 1 }, e: { r: Math.max(4, end), c: 4 } } });
+  if (!headers.every((header, i) => rows[0]?.[i] === header)) throw new Error('Controlla le intestazioni del foglio ' + name + '.');
+  return rows.slice(1).map((cells, i) => ({ cells, line: i + 6 }))
+    .filter(({ cells }) => cells.slice(0, 3).some(value => value != null && String(value).trim()));
+}
+
+export function readRoutineWorkbook(buffer, previous) {
+  const book = readWorkbook(buffer);
+  const cover = book.Sheets.Scheda;
+  if (cover?.B5?.v !== 'Nome scheda' || typeof cover.C5?.v !== 'string' || !cover.C5.v.trim()) {
+    throw new Error('Inserisci il nome della scheda in C5 nel foglio Scheda.');
+  }
+  const title = cover.C5.v.trim();
+  const labels = new Map(Object.entries(movements).map(([id, [group, label]]) => [routineMovementLabel(group, label), id]));
+  const known = new Map([...starterRoutine().days, ...(previous?.days ?? [])].map(day => [day.id, day]));
+  const days = new Map();
+  const referencedDays = new Set();
+  const referencedMovements = new Set();
+  const codeOf = value => String(value ?? '').trim().toUpperCase();
+  for (const { cells: [rawCode, dayName, flag, reference], line } of routineRows(book, 'Giorni',
+    ['Codice giorno', 'Nome allenamento', 'Facoltativo'])) {
+    const code = codeOf(rawCode);
+    if (!code || days.has(code) || typeof dayName !== 'string' || !dayName.trim()) {
+      throw new Error('Controlla il codice univoco e il nome nel foglio Giorni, riga ' + line + '.');
+    }
+    const optionalValue = String(flag ?? '').trim().toLowerCase();
+    if (!['sì', 'si', 'no', 'true', 'false', '1', '0', ''].includes(optionalValue)) {
+      throw new Error('Indica Sì o No nel foglio Giorni, riga ' + line + '.');
+    }
+    const knownDay = known.has(reference) && !referencedDays.has(reference);
+    const id = knownDay ? reference : newDayId();
+    referencedDays.add(id);
+    days.set(code, { id, title: dayName.trim(), optional: ['sì', 'si', 'true', '1'].includes(optionalValue), items: [] });
+  }
+  if (!days.size || days.size > MAX_DAYS) throw new Error('Inserisci da 1 a ' + MAX_DAYS + ' allenamenti nel foglio Giorni.');
+  for (const { cells: [rawCode, label, amount, reference], line } of routineRows(book, 'Movimenti',
+    ['Codice giorno', 'Movimento', 'Serie'])) {
+    const day = days.get(codeOf(rawCode));
+    const text = typeof label === 'string' ? label.trim() : '';
+    const movement = labels.get(text) ?? (Object.hasOwn(movements, text) ? text : null);
+    const sets = amount == null ? 0 : Number(amount);
+    if (!day || !movement || !Number.isInteger(sets) || sets < 1 || sets > MAX_SETS) {
+      throw new Error('Controlla il codice giorno, il movimento e il numero di serie nel foglio Movimenti, riga ' + line + '.');
+    }
+    if (day.items.length >= MAX_MOVEMENTS) throw new Error('Troppi movimenti per «' + day.title + '».');
+    const original = known.get(day.id)?.items.find(item => item.id === reference);
+    if (original && !referencedMovements.has(reference) && resolveMovement(original).compatible[0] === movement) {
+      referencedMovements.add(reference);
+      day.items.push({ ...original, sets });
+    } else {
+      day.items.push({ id: newMovementId(day.id), sets, movement });
+    }
+  }
+  const result = { title, days: [...days.values()] };
+  const empty = result.days.find(day => !day.items.length);
+  if (empty) throw new Error('Aggiungi almeno un movimento per «' + empty.title + '».');
+  if (!readRoutine(JSON.stringify(result))) throw new Error('Controlla che i nomi siano di massimo 60 caratteri.');
+  return result;
 }
 
 export function createBackup(records, exercises, now = Date.now()) {

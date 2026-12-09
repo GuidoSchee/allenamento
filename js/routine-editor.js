@@ -1,6 +1,7 @@
 import { MAX_SETS, movements } from './plan.js';
-import { MAX_DAYS, MAX_MOVEMENTS, newDayId, newMovementId, readRoutine, resolveMovement, starterRoutine } from './routine.js';
+import { MAX_DAYS, MAX_MOVEMENTS, newDayId, newMovementId, readRoutine, resolveMovement } from './routine.js';
 import { byId, escape, icon } from './views.js';
+import { readRoutineWorkbook } from './excel.js';
 
 export function setupRoutineEditor({ current, save, saved }) {
   const dialog = byId('routine-editor');
@@ -12,6 +13,7 @@ export function setupRoutineEditor({ current, save, saved }) {
   const addField = byId('edit-movement-select');
   const items = byId('edit-movements');
   const feedback = byId('routine-feedback');
+  const fileInput = byId('edit-import-file');
   let draft;
   let previous;
   let active;
@@ -30,16 +32,25 @@ export function setupRoutineEditor({ current, save, saved }) {
   function render() {
     const day = dayInfo();
     const dayIndex = draft.days.indexOf(day);
+    byId('edit-day-fields').hidden = !day;
+    dayField.required = Boolean(day);
     daysField.innerHTML = draft.days.map(item =>
-      `<option value="${item.id}">${escape(item.title || 'Allenamento senza nome')}</option>`).join('');
-    daysField.value = day.id;
+      `<option value="${item.id}">${escape(item.title || 'Allenamento senza nome')}</option>`).join('') || '<option>Nessun allenamento</option>';
+    if (day) daysField.value = day.id;
+    daysField.disabled = !day;
     titleField.value = draft.title;
+    byId('edit-day-add').disabled = draft.days.length >= MAX_DAYS;
+    byId('edit-day-up').disabled = !day || dayIndex === 0;
+    byId('edit-day-down').disabled = !day || dayIndex === draft.days.length - 1;
+    byId('edit-day-remove').disabled = draft.days.length < 2;
+    if (!day) {
+      dayField.value = '';
+      optionalField.checked = false;
+      items.replaceChildren();
+      return;
+    }
     dayField.value = day.title;
     optionalField.checked = day.optional;
-    byId('edit-day-add').disabled = draft.days.length >= MAX_DAYS;
-    byId('edit-day-up').disabled = dayIndex === 0;
-    byId('edit-day-down').disabled = dayIndex === draft.days.length - 1;
-    byId('edit-day-remove').disabled = draft.days.length < 2;
     addField.disabled = day.items.length >= MAX_MOVEMENTS;
     byId('edit-movement-add').disabled = addField.disabled || !addField.value;
     items.innerHTML = day.items.map((item, index) => {
@@ -57,9 +68,10 @@ export function setupRoutineEditor({ current, save, saved }) {
   }
 
   byId('routine-edit').addEventListener('click', () => {
-    previous = current();
-    draft = readRoutine(previous) ?? starterRoutine();
-    active = draft.days[0].id;
+    const { raw, fallback } = current();
+    previous = raw;
+    draft = readRoutine(previous) ?? fallback;
+    active = draft.days[0]?.id;
     feedback.textContent = '';
     addField.value = '';
     render();
@@ -125,14 +137,35 @@ export function setupRoutineEditor({ current, save, saved }) {
     const control = items.querySelector('[data-edit-index="' + next + '"] [data-edit-item="' + action + '"]:not(:disabled)');
     (control ?? addField).focus();
   });
-  byId('edit-reset').addEventListener('click', () => {
-    draft = starterRoutine();
-    active = draft.days[0].id;
-    feedback.textContent = 'Scheda iniziale caricata. Salva per applicarla.';
-    render();
+  byId('edit-import').addEventListener('click', () => {
+    fileInput.value = '';
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const before = draft;
+    try {
+      if (!file.name.toLowerCase().endsWith('.xlsx') || file.size > 16 * 1024 * 1024) {
+        throw new Error('Scegli un file .xlsx fino a 16 MB.');
+      }
+      const buffer = await file.arrayBuffer();
+      if (!dialog.open || draft !== before || fileInput.files[0] !== file) return;
+      draft = readRoutineWorkbook(buffer, before);
+      active = draft.days[0].id;
+      addField.value = '';
+      render();
+      feedback.textContent = 'Scheda Excel caricata. Controlla gli allenamenti e premi Salva scheda.';
+    } catch (error) {
+      if (dialog.open && draft === before) feedback.textContent = error.message;
+    }
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (!draft.days.length) {
+      feedback.textContent = 'Aggiungi un allenamento o importa un file Excel.';
+      return;
+    }
     draft.title = draft.title.trim();
     for (const day of draft.days) day.title = day.title.trim();
     const invalid = draft.days.find(day => !day.title || !day.items.length

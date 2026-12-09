@@ -23,6 +23,14 @@ export const validSlotId = (day, slot) => validDayId(day) && typeof slot === 'st
 export const newDayId = () => 'giorno-' + crypto.randomUUID().replaceAll('-', '');
 export const newMovementId = day => day + ':mov-' + crypto.randomUUID().replaceAll('-', '');
 export const starterRoutine = () => structuredClone(starter);
+export const emptyRoutine = () => ({ title: defaultTitle, days: [] });
+
+export function usesStarterSlot(id) {
+  const [kind, ...parts] = id.split(':');
+  if (!['legacy', 'log', 'row', 'select', 'count'].includes(kind)) return false;
+  const [day, slot] = ['log', 'legacy'].includes(kind) ? parts.slice(1) : parts;
+  return slots.has(day + ':' + slot);
+}
 
 function validRoutine(value) {
   if (!hasFields(value, ['title', 'days']) || !validTitle(value.title)
@@ -66,8 +74,8 @@ export function resolveMovement(item) {
   return { ...item, title, group, compatible: [item.movement] };
 }
 
-export function resolveRoutine(raw) {
-  const { title, days: list } = readRoutine(raw) ?? starter;
+export function resolveRoutine(raw, fallback = emptyRoutine()) {
+  const { title, days: list } = readRoutine(raw) ?? fallback;
   return {
     title,
     days: list.map(day => {

@@ -2,20 +2,46 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInThisContext } from 'node:vm';
 import { test } from 'node:test';
-import { readRoutine, resolveRoutine, routineKey, starterRoutine } from '../js/routine.js';
+import { readRoutine, resolveRoutine, routineKey, starterRoutine, usesStarterSlot } from '../js/routine.js';
 import { seriesRows, seriesToSave } from '../js/series.js';
 import { days } from '../js/plan.js';
-import { createBackup, readBackup, readCatalog } from '../js/excel.js';
+import { createBackup, readBackup, readCatalog, readRoutineWorkbook } from '../js/excel.js';
 import { completeRow, getCycle, history, isNewer, keys, metrics, validRecord } from '../js/records.js';
 
 runInThisContext(readFileSync(new URL('../vendor/xlsx.mini.min.js', import.meta.url), 'utf8'));
 const workbook = readFileSync(new URL('../esercizi.xlsx', import.meta.url));
+const template = Uint8Array.from(readFileSync(new URL('../modello-scheda.xlsx', import.meta.url))).buffer;
 const catalog = readCatalog(Uint8Array.from(workbook).buffer);
 const writer = '11111111-1111-4111-8111-111111111111';
 const cycle = '22222222-2222-4222-8222-222222222222';
 const nextCycle = '33333333-3333-4333-8333-333333333333';
 const record = (id, data, clock = 1796400000000) => ({ id, data, clock, writer });
 const asMap = list => new Map(list.map(row => [row.id, row]));
+
+test('parte vuoto e riconosce i dati di una scheda FlexRep precedente', () => {
+  assert.deepEqual(resolveRoutine().days, []);
+  assert.ok(usesStarterSlot(keys.log('prima', 'A:back-vertical', 'lat-machine', 0)));
+  assert.ok(usesStarterSlot(keys.legacy('prima', 'D:calves')));
+  assert.equal(usesStarterSlot(keys.favorite('lat-machine')), false);
+  assert.equal(resolveRoutine(undefined, starterRoutine()).days.length, 4);
+});
+
+test('importa il modello Excel, conserva i riferimenti e segnala le righe non valide', () => {
+  const plan = readRoutineWorkbook(template);
+  assert.equal(plan.title, 'La mia scheda');
+  assert.equal(plan.days.length, 4);
+  assert.deepEqual(plan.days.map(day => day.items.length), [6, 7, 7, 6]);
+  assert.equal(plan.days[0].items[0].id, 'A:back-vertical');
+  const changed = XLSX.read(template, { type: 'array' });
+  changed.Sheets.Scheda.C5.v = 'Scheda da Excel';
+  changed.Sheets.Giorni.C6.v = 'Trazioni e rematori';
+  changed.Sheets.Movimenti.D6.v = 5;
+  const exportChanged = () => XLSX.write(changed, { type: 'array', bookType: 'xlsx' });
+  assert.equal(readRoutineWorkbook(exportChanged()).days[0].title, 'Trazioni e rematori');
+  assert.deepEqual(readRoutineWorkbook(exportChanged()).days[0].items[0], { id: 'A:back-vertical', sets: 5 });
+  changed.Sheets.Movimenti.B6.v = 'G200';
+  assert.throws(() => readRoutineWorkbook(exportChanged()), /Movimenti, riga 6/);
+});
 
 test('propone peso e ripetizioni in ordine, con correzioni e salvataggio parziale', () => {
   const exercise = catalog.get('lat-machine');

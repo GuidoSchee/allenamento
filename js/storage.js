@@ -59,12 +59,17 @@ export async function openStorage(project) {
     return records;
   }
 
-  async function mutate(scope, ids, build) {
+  async function mutate(scope, ids, build, createOnly = false) {
     const result = await transaction(['records'], 'readwrite', async tx => {
       const store = tx.objectStore('records');
       const current = await Promise.all(ids.map(id => request(store.get([scope, id]))));
       const writes = build(new Map(ids.map((id, i) => [id, current[i]])));
-      const records = writes.map(([id, data]) => newRecord(scope, id, data, current[ids.indexOf(id)]));
+      const records = writes.map(([id, data]) => {
+        const previous = current[ids.indexOf(id)];
+        const record = newRecord(scope, id, data, previous);
+        if (createOnly && !previous && record.pending === 1) record.pending = 2;
+        return record;
+      });
       await Promise.all(records.map(record => request(store.put(record))));
       return records;
     });

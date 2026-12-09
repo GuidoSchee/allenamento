@@ -69,6 +69,11 @@ main { max-width: 1184px; margin: 0 auto; padding: 45px 30px calc(24px + env(saf
 h1 { font-size: clamp(2.15rem, 5vw, 3.05rem); line-height: 1.04; letter-spacing: -.065em; font-weight: 780; }
 .page-intro p { margin-top: 11px; color: var(--muted); }
 .routine-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.routine-excel { margin-bottom: 14px; }
+.routine-excel a { text-decoration: none; }
+#routine-empty { max-width: 46rem; }
+#routine-empty p { color: var(--muted); margin-top: 6px; }
+#routine-auth { margin-top: 12px; }
 .workout-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, .42fr); gap: 22px; align-items: start; }
 .days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; }
 .day-tab { text-align: left; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 13px 12px 12px; box-shadow: var(--shadow); }

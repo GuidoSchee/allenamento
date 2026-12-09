@@ -1,7 +1,7 @@
 import * as config from '../firebase-config.js';
 import { MAX_SETS } from './plan.js';
 import { getCycle, initialCycle, isNewer, keys, validExercise } from './records.js';
-import { resolveRoutine, routineKey } from './routine.js';
+import { emptyRoutine, resolveRoutine, routineKey, starterRoutine, usesStarterSlot } from './routine.js';
 import { setupRoutineEditor } from './routine-editor.js';
 import { seriesRows, seriesToSave } from './series.js';
 import { legacyState, openStorage } from './storage.js';
@@ -11,8 +11,9 @@ import { byId, isFavorite, refreshRoutineStatus, renderCatalog, renderProgress, 
 
 const { firebaseConfig, googleOAuthClientId } = config;
 const state = {
-  records: new Map(), exercises: new Map(), view: 'routine', day: 'A', expanded: new Set(),
+  records: new Map(), exercises: new Map(), view: 'routine', day: null, expanded: new Set(),
   routine: resolveRoutine(),
+  legacyRoutine: false, needsSignIn: false,
   progressId: '', progressMode: '', scope: null, user: null, version: 0,
 };
 let storage;
@@ -61,16 +62,14 @@ function showStatus(kind = syncKind, error) {
   const label = statuses[kind];
   byId('footer-status').textContent = label;
   byId('footer-dot').classList.toggle('error', kind === 'error');
-  byId('sign-in').hidden = !cloud || Boolean(state.user) || fatal;
+  byId('sign-in').hidden = !cloud || !googleOAuthClientId || Boolean(state.user) || fatal;
   byId('sign-in').disabled = unavailable() || !navigator.onLine;
-  byId('sign-in-tab').hidden = byId('sign-in').hidden || !googleOAuthClientId;
-  byId('sign-in-tab').disabled = byId('sign-in').disabled;
   byId('sign-out').hidden = !cloud || !state.user;
   byId('sign-out').disabled = unavailable();
   byId('sync-retry').hidden = !state.user || kind !== 'error';
   const userLabel = state.user?.email || state.user?.displayName || 'Account Google';
   byId('account-status').textContent = state.user ? userLabel + ' · ' + label
-    : cloud ? 'Profilo locale. Accedi con Google per usare un diario personale su più dispositivi.'
+    : cloud && googleOAuthClientId ? 'Profilo locale. Accedi con Google per usare un diario personale su più dispositivi.'
       : 'Profilo locale. Collega un progetto Firebase per usare Google e sincronizzare.';
   if (error?.code === 'permission-denied') byId('account-status').textContent += ' Controlla le regole Firestore.';
   if (!state.user && cloud && !navigator.onLine) byId('account-status').textContent += ' L’accesso richiede una connessione.';
@@ -125,6 +124,10 @@ function applyRecords(records) {
       state.records.set(record.id, record);
       if (record.id.startsWith('custom:')) custom = true;
       if (record.id === routineKey) routine = true;
+      if (!state.legacyRoutine && usesStarterSlot(record.id)) {
+        state.legacyRoutine = true;
+        if (!state.records.has(routineKey)) routine = true;
+      }
     }
   }
   if (custom) updateExercises();
@@ -141,8 +144,12 @@ function setDay(day) {
 }
 
 function updateRoutine(previousDay) {
-  state.routine = resolveRoutine(state.records.get(routineKey)?.data);
+  state.routine = resolveRoutine(state.records.get(routineKey)?.data, state.legacyRoutine ? starterRoutine() : emptyRoutine());
   const day = state.routine.days.find(item => item.id === previousDay) ?? state.routine.days[0];
+  if (!day) {
+    state.day = null;
+    return;
+  }
   setDay(day.id);
   if (!day.items.some(slot => state.expanded.has(slot.id))) state.expanded.add(day.items[0].id);
 }
@@ -159,6 +166,7 @@ async function switchUser(user, migratedDay) {
   confirmAction = null;
   state.scope = null;
   state.user = user;
+  state.needsSignIn = Boolean(cloud && googleOAuthClientId && !user);
   state.records = new Map();
   state.exercises = new Map();
   // Remove personal content while the next account loads.
@@ -183,7 +191,10 @@ async function switchUser(user, migratedDay) {
     state.records = new Map(records.map(record => [record.id, record]));
     updateExercises();
     state.expanded = new Set();
-    updateRoutine(savedDay(scope) ?? migratedDay);
+    const previousDay = savedDay(scope);
+    state.legacyRoutine = Boolean(/^[ACBD]$/.test(previousDay ?? '') || (!user && migratedDay)
+      || records.some(record => usesStarterSlot(record.id)));
+    updateRoutine(previousDay ?? (user ? null : migratedDay));
     state.progressId = '';
     state.progressMode = '';
     state.view = 'routine';
@@ -213,11 +224,11 @@ function loadFailed(error) {
   console.error(error);
 }
 
-async function save(ids, build, repaintNow = true) {
+async function save(ids, build, repaintNow = true, createOnly = false) {
   if (unavailable()) return null;
   const { scope, version } = state;
   try {
-    const records = await storage.mutate(scope, ids, build);
+    const records = await storage.mutate(scope, ids, build, createOnly);
     if (version !== state.version) return null;
     applyRecords(records);
     if (records.length) {
@@ -300,13 +311,13 @@ async function saveSeries(button, slot, exercise, count, cycle) {
 
 setupViews();
 setupRoutineEditor({
-  current: () => state.records.get(routineKey)?.data,
+  current: () => ({ raw: state.records.get(routineKey)?.data, fallback: state.legacyRoutine ? starterRoutine() : emptyRoutine() }),
   save: (previous, next) => save([routineKey], current => {
     if (current.get(routineKey)?.data !== previous) {
       throw new Error('La scheda è stata modificata su un altro dispositivo. Chiudi questa finestra e riaprila.');
     }
     return [[routineKey, next]];
-  }),
+  }, true, previous === undefined),
   saved: () => toast('Scheda personale salvata.'),
 });
 setScope();
@@ -316,6 +327,10 @@ byId('settings-button').addEventListener('click', () => {
   byId('settings-feedback').textContent = '';
   byId('account-feedback').textContent = '';
   byId('settings').showModal();
+});
+byId('routine-auth').addEventListener('click', () => {
+  byId('settings-button').click();
+  byId('sign-in').focus();
 });
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => byId(button.dataset.close).close());
 for (const button of document.querySelectorAll('[data-view]')) button.addEventListener('click', () => {
@@ -539,21 +554,7 @@ byId('import-file').addEventListener('change', async event => {
   }
 });
 
-function authError(error) {
-  const messages = {
-    'auth/popup-blocked': 'Consenti le finestre popup per accedere con Google.',
-    'auth/popup-closed-by-user': 'Accesso annullato.',
-    'auth/unauthorized-domain': 'Aggiungi il dominio di FlexRep ai domini autorizzati in Firebase.',
-    'auth/network-request-failed': 'Controlla la connessione e riprova.',
-  };
-  byId('account-feedback').textContent = messages[error.code] ?? 'Accesso Google non riuscito. Controlla la configurazione Firebase.';
-}
-byId('sign-in').addEventListener('click', async () => {
-  byId('sign-in').disabled = true;
-  try { await cloud.signIn(); } catch (error) { authError(error); }
-  finally { showStatus(); }
-});
-byId('sign-in-tab').addEventListener('click', () => {
+byId('sign-in').addEventListener('click', () => {
   if (!googleOAuthClientId || unavailable()) return;
   try { startGoogleSignIn(googleOAuthClientId); } catch {
     byId('account-feedback').textContent = 'Apri FlexRep in una normale scheda del browser e riprova.';

@@ -29,6 +29,9 @@ try {
   page.setDefaultTimeout(7500);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('flexrep-day:locale')) localStorage.setItem('flexrep-day:locale', 'A');
+  });
   await page.goto(url);
   await page.getByRole('heading', { name: 'Dorso e bicipiti' }).waitFor();
   assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-label'))),
@@ -178,7 +181,7 @@ try {
   const { firebaseConfig, googleOAuthClientId } = await import('../firebase-config.js');
   if (firebaseConfig && googleOAuthClientId) {
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true,
-      hasTouch: true, serviceWorkers: 'block' });
+      hasTouch: true, serviceWorkers: 'block', acceptDownloads: true });
     const login = await mobile.newPage();
     const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
     const token = claims => encode({ alg: 'RS256' }) + '.' + encode(claims) + '.fake-signature';
@@ -219,20 +222,47 @@ try {
       return route.abort();
     });
     await login.goto(url);
-    await login.getByRole('button', { name: 'Impostazioni' }).click();
-    await login.getByRole('button', { name: 'Accedi nella stessa scheda' }).click();
+    await login.getByText('Accedi con Google per creare la tua scheda personale.').waitFor();
+    assert.equal(await login.getByRole('tab').count(), 0);
+    await login.getByRole('button', { name: 'Apri impostazioni' }).click();
+    assert.equal(await login.getByRole('dialog').getByRole('button', { name: /^Accedi/ }).count(), 1);
+    await login.getByRole('button', { name: 'Accedi con Google', exact: true }).click();
     await login.getByText('La richiesta di accesso è scaduta', { exact: false }).waitFor();
     assert.equal(new URL(login.url()).hash, '');
     assert.equal(presented, undefined);
     incorrectState = false;
     await login.getByRole('link', { name: 'Torna a FlexRep' }).click();
     await login.getByRole('button', { name: 'Impostazioni' }).click();
-    await login.getByRole('button', { name: 'Accedi nella stessa scheda' }).click();
+    await login.getByRole('button', { name: 'Accedi con Google', exact: true }).click();
     await login.waitForURL(url);
     await login.getByRole('button', { name: 'Impostazioni' }).click();
     await login.getByText(/diario@example\.test/).waitFor();
     assert.equal(presented, credential);
+    await login.getByRole('button', { name: 'Chiudi', exact: true }).click();
+    await login.getByText('Aggiungi il primo allenamento o importa una scheda da Excel.').waitFor();
+    assert.equal(await login.getByRole('tab').count(), 0);
+    await login.getByRole('button', { name: 'Crea scheda' }).click();
+    const plan = login.getByRole('dialog', { name: 'Scheda personale' });
+    await plan.getByRole('button', { name: 'Aggiungi allenamento' }).click();
+    await plan.getByLabel('Nome dell’allenamento').fill('La mia prima seduta');
+    await plan.getByLabel('Movimento da aggiungere').selectOption('chest-horizontal');
+    await plan.getByRole('button', { name: 'Aggiungi movimento' }).click();
+    assert.equal(await plan.getByLabel('Serie per Spinta orizzontale, posizione 1').inputValue(), '3');
+    const templateDownload = login.waitForEvent('download');
+    await plan.getByRole('link', { name: 'Scarica modello Excel' }).click();
+    const model = await templateDownload;
+    const modelPath = join(work, 'modello-scheda.xlsx');
+    await model.saveAs(modelPath);
+    await plan.locator('#edit-import-file').setInputFiles(modelPath);
+    await plan.getByText(/Scheda Excel caricata/).waitFor();
+    assert.equal(await login.getByRole('tab').count(), 0);
+    await plan.getByRole('button', { name: 'Salva scheda' }).click();
+    await login.getByRole('heading', { name: 'La mia scheda' }).waitFor();
+    assert.equal(await login.getByRole('tab').count(), 4);
+    await login.reload();
+    await login.getByRole('heading', { name: 'La mia scheda' }).waitFor();
     console.log('Accesso nella stessa scheda: verifica dello stato, rientro e sessione Firebase simulata.');
+    console.log('Nuovo profilo vuoto e modello Excel scaricato, importato come bozza e salvato.');
   }
   console.log('Browser: scheda, serie, varianti, preferiti, personalizzati, temi, reset, offline e backup verificati.');
 } finally {

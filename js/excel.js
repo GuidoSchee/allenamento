@@ -15,13 +15,13 @@ const cells = (book, name) => {
   return XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false, defval: null });
 };
 
-function readWorkbook(buffer) {
+function readWorkbook(buffer, routine = false) {
   const header = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
   if (buffer.byteLength > maxBytes || header.join(',') !== '80,75,3,4') {
     throw new Error('Scegli un file .xlsx valido, fino a 16 MB.');
   }
-  const book = XLSX.read(buffer, { sheets: undefined, sheetRows: maxBackupRows + 2, cellFormula: true });
-  if (Object.values(book.Sheets).some(sheet => Object.keys(sheet).some(key => sheet[key]?.f))) {
+  const book = XLSX.read(buffer, { sheetRows: routine ? 1002 : maxBackupRows + 2, cellFormula: true });
+  if (!routine && Object.values(book.Sheets).some(sheet => Object.keys(sheet).some(key => sheet[key]?.f))) {
     throw new Error('I fogli Excel di FlexRep devono contenere valori, senza formule.');
   }
   return book;
@@ -53,33 +53,45 @@ export async function fetchCatalog() {
 
 export const routineMovementLabel = (group, movement) => group === movement ? group : group + ' / ' + movement;
 
-function routineRows(book, name, headers) {
+function routineRows(book, name, headers, automated) {
   const sheet = book.Sheets[name];
   if (!sheet?.['!ref']) throw new Error('Manca il foglio ' + name + '.');
-  const end = XLSX.utils.decode_range(sheet['!ref']).e.r;
+  const end = XLSX.utils.decode_range(sheet['!fullref'] ?? sheet['!ref']).e.r;
   if (end > 1000) throw new Error('Troppe righe nel foglio ' + name + '.');
   const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null,
-    range: { s: { r: 4, c: 1 }, e: { r: Math.max(4, end), c: 4 } } });
+    range: { s: { r: 4, c: 1 }, e: { r: Math.max(4, end), c: automated ? 5 : 4 } } });
   if (!headers.every((header, i) => rows[0]?.[i] === header)) throw new Error('Controlla le intestazioni del foglio ' + name + '.');
-  return rows.slice(1).map((cells, i) => ({ cells, line: i + 6 }))
-    .filter(({ cells }) => cells.slice(0, 3).some(value => value != null && String(value).trim()));
+  return rows.slice(1).flatMap((cells, i) => {
+    const line = i + 6;
+    for (const column of automated ? ['B', 'C', 'D', 'F'] : ['B', 'C', 'D', 'E']) {
+      const cell = sheet[column + line];
+      if (cell?.f || cell?.F) throw new Error('Inserisci un valore nel foglio ' + name + ', cella ' + column + line + '.');
+    }
+    const inputs = automated && name === 'Giorni' ? [cells[1]] : cells.slice(0, 3);
+    if (!inputs.some(value => value != null && String(value).trim())) return [];
+    return [{ cells, line, reference: cells[automated ? 4 : 3] }];
+  });
 }
 
 export function readRoutineWorkbook(buffer, previous) {
-  const book = readWorkbook(buffer);
+  const book = readWorkbook(buffer, true);
   const cover = book.Sheets.Scheda;
-  if (cover?.B5?.v !== 'Nome scheda' || typeof cover.C5?.v !== 'string' || !cover.C5.v.trim()) {
+  if (cover?.B5?.v !== 'Nome scheda' || cover.C5?.f || cover.C5?.F || typeof cover.C5?.v !== 'string' || !cover.C5.v.trim()) {
     throw new Error('Inserisci il nome della scheda in C5 nel foglio Scheda.');
   }
   const title = cover.C5.v.trim();
+  const automated = book.Sheets.Giorni?.F5?.v === 'ID giorno';
+  if (automated !== (book.Sheets.Movimenti?.F5?.v === 'ID movimento')) {
+    throw new Error('Manca una colonna del modello FlexRep. Scarica di nuovo il modello.');
+  }
   const labels = new Map(Object.entries(movements).map(([id, [group, label]]) => [routineMovementLabel(group, label), id]));
   const known = new Map([...starterRoutine().days, ...(previous?.days ?? [])].map(day => [day.id, day]));
   const days = new Map();
   const referencedDays = new Set();
   const referencedMovements = new Set();
   const codeOf = value => String(value ?? '').trim().toUpperCase();
-  for (const { cells: [rawCode, dayName, flag, reference], line } of routineRows(book, 'Giorni',
-    ['Codice giorno', 'Nome allenamento', 'Facoltativo'])) {
+  for (const { cells: [rawCode, dayName, flag], line, reference } of routineRows(book, 'Giorni',
+    ['Codice giorno', 'Nome allenamento', 'Facoltativo'], automated)) {
     const code = codeOf(rawCode);
     if (!code || days.has(code) || typeof dayName !== 'string' || !dayName.trim()) {
       throw new Error('Controlla il codice univoco e il nome nel foglio Giorni, riga ' + line + '.');
@@ -94,8 +106,8 @@ export function readRoutineWorkbook(buffer, previous) {
     days.set(code, { id, title: dayName.trim(), optional: ['sì', 'si', 'true', '1'].includes(optionalValue), items: [] });
   }
   if (!days.size || days.size > MAX_DAYS) throw new Error('Inserisci da 1 a ' + MAX_DAYS + ' allenamenti nel foglio Giorni.');
-  for (const { cells: [rawCode, label, amount, reference], line } of routineRows(book, 'Movimenti',
-    ['Codice giorno', 'Movimento', 'Serie'])) {
+  for (const { cells: [rawCode, label, amount], line, reference } of routineRows(book, 'Movimenti',
+    ['Codice giorno', 'Movimento', 'Serie'], automated)) {
     const day = days.get(codeOf(rawCode));
     const text = typeof label === 'string' ? label.trim() : '';
     const movement = labels.get(text) ?? (Object.hasOwn(movements, text) ? text : null);
@@ -175,16 +187,20 @@ export function readBackup(buffer) {
   return [...records.values()];
 }
 
-export function downloadBackup(buffer) {
+export function downloadWorkbook(buffer, filename) {
   const url = URL.createObjectURL(new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   }));
   const a = document.createElement('a');
   a.href = url;
-  const localDate = new Intl.DateTimeFormat('sv-SE').format(new Date());
-  a.download = 'FlexRep-backup-' + localDate + '.xlsx';
+  a.download = filename;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function downloadBackup(buffer) {
+  const localDate = new Intl.DateTimeFormat('sv-SE').format(new Date());
+  downloadWorkbook(buffer, 'FlexRep-backup-' + localDate + '.xlsx');
 }

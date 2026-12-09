@@ -26,21 +26,44 @@ test('parte vuoto e riconosce i dati di una scheda FlexRep precedente', () => {
   assert.equal(resolveRoutine(undefined, starterRoutine()).days.length, 4);
 });
 
-test('importa il modello Excel, conserva i riferimenti e segnala le righe non valide', () => {
-  const plan = readRoutineWorkbook(template);
-  assert.equal(plan.title, 'La mia scheda');
-  assert.equal(plan.days.length, 4);
-  assert.deepEqual(plan.days.map(day => day.items.length), [6, 7, 7, 6]);
-  assert.equal(plan.days[0].items[0].id, 'A:back-vertical');
+test('importa il modello Excel vuoto dopo la compilazione e conserva i riferimenti riordinati', () => {
   const changed = XLSX.read(template, { type: 'array' });
-  changed.Sheets.Scheda.C5.v = 'Scheda da Excel';
-  changed.Sheets.Giorni.C6.v = 'Trazioni e rematori';
-  changed.Sheets.Movimenti.D6.v = 5;
+  assert.equal(changed.Sheets.Scheda.C5?.v ?? '', '');
+  assert.deepEqual([6, 7, 8, 9].map(row => changed.Sheets.Giorni['B' + row].v), ['G1', 'G2', 'G3', 'G4']);
+  assert.equal(changed.Sheets.Giorni.C6?.v ?? '', '');
+  assert.equal(changed.Sheets.Movimenti.C6?.v ?? '', '');
+  assert.equal(changed.Workbook.Sheets[3].Hidden, 1);
+  const put = (sheet, at, rows) => XLSX.utils.sheet_add_aoa(changed.Sheets[sheet], rows, { origin: at });
+  put('Scheda', 'C5', [['Scheda da Excel']]);
+  // Giorni reordered, with movement rows still using the same stable Excel day codes.
+  put('Giorni', 'B6', [['G2', 'Petto', 'No'], ['G1', 'Trazioni e rematori', 'Sì']]);
+  put('Giorni', 'F6', [['B'], ['A']]);
+  put('Movimenti', 'B6', [['G1', 'Dorso / Tirata verticale', 5], ['G2', 'Petto / Spinta orizzontale', 4]]);
+  put('Movimenti', 'F6', [['A:back-vertical'], ['B:chest-horizontal']]);
   const exportChanged = () => XLSX.write(changed, { type: 'array', bookType: 'xlsx' });
-  assert.equal(readRoutineWorkbook(exportChanged()).days[0].title, 'Trazioni e rematori');
-  assert.deepEqual(readRoutineWorkbook(exportChanged()).days[0].items[0], { id: 'A:back-vertical', sets: 5 });
+  const plan = readRoutineWorkbook(exportChanged());
+  assert.deepEqual(plan.days.map(day => day.id), ['B', 'A']);
+  assert.equal(plan.days[1].title, 'Trazioni e rematori');
+  assert.deepEqual(plan.days[1].items[0], { id: 'A:back-vertical', sets: 5 });
   changed.Sheets.Movimenti.B6.v = 'G200';
   assert.throws(() => readRoutineWorkbook(exportChanged()), /Movimenti, riga 6/);
+});
+
+test('importa ancora il modello FlexRep precedente', () => {
+  const book = XLSX.utils.book_new();
+  for (const [name, rows] of [
+    ['Scheda', [['Nome scheda', 'Precedente']]],
+    ['Giorni', [['Codice giorno', 'Nome allenamento', 'Facoltativo', 'Riferimento esistente'],
+      ['G1', 'Dorso', 'No', 'A']]],
+    ['Movimenti', [['Codice giorno', 'Movimento', 'Serie', 'Riferimento esistente'],
+      ['G1', 'Dorso / Tirata verticale', 3, 'A:back-vertical']]],
+  ]) {
+    const sheet = XLSX.utils.aoa_to_sheet([]);
+    XLSX.utils.sheet_add_aoa(sheet, rows, { origin: 'B5' });
+    XLSX.utils.book_append_sheet(book, sheet, name);
+  }
+  const plan = readRoutineWorkbook(XLSX.write(book, { type: 'array', bookType: 'xlsx' }));
+  assert.equal(plan.days[0].items[0].id, 'A:back-vertical');
 });
 
 test('propone peso e ripetizioni in ordine, con correzioni e salvataggio parziale', () => {

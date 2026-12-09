@@ -140,7 +140,7 @@
     <div class="dialog-head"><h2 id="editor-title">Scheda personale</h2><button class="icon-btn" type="button" data-close="routine-editor" aria-label="Chiudi"><span class="icon" data-icon="close"></span></button></div>
     <form id="routine-form">
       <div class="routine-actions routine-excel">
-        <a class="btn" href="./modello-scheda.xlsx" download><span class="icon" data-icon="download"></span>Scarica modello Excel</a>
+        <button type="button" class="btn" id="edit-download"><span class="icon" data-icon="download"></span><span id="edit-download-label">Scarica modello Excel</span></button>
         <button type="button" class="btn" id="edit-import"><span class="icon" data-icon="upload"></span>Importa scheda Excel</button>
         <input type="file" id="edit-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       </div>

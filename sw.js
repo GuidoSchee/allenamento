@@ -1,13 +1,13 @@
 const scope = self.registration.scope;
 const prefix = 'flexrep:' + scope + ':';
-const cacheName = prefix + '4.0.0-5';
+const cacheName = prefix + '4.0.0-6';
 const asset = path => new URL(path, scope).href;
 const shell = [
   './index.html', './google-callback.html', './style.css', './manifest.webmanifest', './firebase-config.js', './esercizi.xlsx',
   './modello-scheda.xlsx',
   './assets/chevron.svg', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable.png',
   './js/theme.js', './js/app.js', './js/views.js', './js/plan.js', './js/records.js', './js/storage.js',
-  './js/routine.js', './js/routine-editor.js', './js/series.js',
+  './js/routine.js', './js/routine-editor.js', './js/routine-download.js', './js/series.js',
   './js/excel.js', './js/cloud.js', './js/firebase-session.js', './js/google-signin.js', './js/google-callback.js',
   './vendor/xlsx.mini.min.js',
   './vendor/firebase-app.js', './vendor/firebase-auth.js', './vendor/firebase-firestore.js',

@@ -1,7 +1,8 @@
 import { MAX_SETS, movements } from './plan.js';
 import { MAX_DAYS, MAX_MOVEMENTS, newDayId, newMovementId, readRoutine, resolveMovement } from './routine.js';
 import { byId, escape, icon } from './views.js';
-import { readRoutineWorkbook } from './excel.js';
+import { downloadWorkbook, readRoutineWorkbook } from './excel.js';
+import { prepareRoutineDownload } from './routine-download.js';
 
 export function setupRoutineEditor({ current, save, saved }) {
   const dialog = byId('routine-editor');
@@ -14,6 +15,8 @@ export function setupRoutineEditor({ current, save, saved }) {
   const items = byId('edit-movements');
   const feedback = byId('routine-feedback');
   const fileInput = byId('edit-import-file');
+  const download = byId('edit-download');
+  const downloadLabel = byId('edit-download-label');
   let draft;
   let previous;
   let active;
@@ -71,6 +74,7 @@ export function setupRoutineEditor({ current, save, saved }) {
     const { raw, fallback } = current();
     previous = raw;
     draft = readRoutine(previous) ?? fallback;
+    downloadLabel.textContent = draft.days.length ? 'Scarica la mia scheda Excel' : 'Scarica modello Excel';
     active = draft.days[0]?.id;
     feedback.textContent = '';
     addField.value = '';
@@ -140,6 +144,19 @@ export function setupRoutineEditor({ current, save, saved }) {
   byId('edit-import').addEventListener('click', () => {
     fileInput.value = '';
     fileInput.click();
+  });
+  download.addEventListener('click', async () => {
+    const { raw, fallback } = current();
+    const openedDraft = draft;
+    download.disabled = true;
+    try {
+      const { buffer, name } = await prepareRoutineDownload(readRoutine(raw) ?? fallback);
+      if (dialog.open && draft === openedDraft) downloadWorkbook(buffer, name);
+    } catch (error) {
+      if (dialog.open) feedback.textContent = error.message;
+    } finally {
+      download.disabled = false;
+    }
   });
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];

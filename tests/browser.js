@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { runInThisContext } from 'node:vm';
+
+runInThisContext(await readFile(new URL('../vendor/xlsx.mini.min.js', import.meta.url), 'utf8'));
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.FLEXREP_PLAYWRIGHT ?? 'playwright');
@@ -117,6 +120,28 @@ try {
   await editor.getByLabel('Serie per Spinta orizzontale, posizione 1').fill('2');
   await editor.getByRole('button', { name: 'Salva scheda' }).click();
   await page.getByRole('heading', { name: 'La mia scheda' }).waitFor();
+  await page.getByRole('button', { name: 'Modifica scheda' }).click();
+  const planDownload = page.waitForEvent('download');
+  await editor.getByRole('button', { name: 'Scarica la mia scheda Excel' }).click();
+  const filled = await planDownload;
+  const filledPath = join(work, 'mia-scheda.xlsx');
+  await filled.saveAs(filledPath);
+  const workbookData = await readFile(filledPath);
+  const personal = XLSX.read(workbookData);
+  assert.equal(personal.Sheets.Scheda.C5.v, 'La mia scheda');
+  assert.equal(personal.Sheets.Giorni.C10.v, 'Allenamento del venerdì');
+  assert.equal(personal.Sheets.Giorni.F6.v, 'A');
+  assert.match(personal.Sheets.Giorni.F10.v, /^giorno-/);
+  assert.equal(personal.Sheets.Movimenti.F6.v, 'A:back-vertical');
+  assert.equal(personal.Workbook.Sheets[3].Hidden, 1);
+  const parts = XLSX.CFB.read(workbookData, { type: 'array' });
+  const moveXml = new TextDecoder().decode(XLSX.CFB.find(parts, '/xl/worksheets/sheet3.xml').content);
+  assert.match(moveXml, /sqref="B6:B185"/);
+  assert.match(moveXml, /sqref="C6:C185"/);
+  await editor.locator('#edit-import-file').setInputFiles(filledPath);
+  await editor.getByText(/Scheda Excel caricata/).waitFor();
+  await editor.getByRole('button', { name: 'Salva scheda' }).click();
+  await editor.waitFor({ state: 'hidden' });
   await page.getByRole('tab', { name: 'Allenamento del venerdì (facoltativo)', exact: true }).click();
   await page.getByText('2 serie totali').waitFor();
   await page.getByRole('tab', { name: 'Dorso e bicipiti', exact: true }).click();
@@ -249,11 +274,22 @@ try {
     await plan.getByRole('button', { name: 'Aggiungi movimento' }).click();
     assert.equal(await plan.getByLabel('Serie per Spinta orizzontale, posizione 1').inputValue(), '3');
     const templateDownload = login.waitForEvent('download');
-    await plan.getByRole('link', { name: 'Scarica modello Excel' }).click();
+    await plan.getByRole('button', { name: 'Scarica modello Excel' }).click();
     const model = await templateDownload;
     const modelPath = join(work, 'modello-scheda.xlsx');
     await model.saveAs(modelPath);
-    await plan.locator('#edit-import-file').setInputFiles(modelPath);
+    const blank = XLSX.read(await readFile(modelPath));
+    assert.equal(blank.Sheets.Scheda.C5?.v ?? '', '');
+    assert.equal(blank.Sheets.Giorni.C6?.v ?? '', '');
+    assert.equal(blank.Sheets.Movimenti.C6?.v ?? '', '');
+    XLSX.utils.sheet_add_aoa(blank.Sheets.Scheda, [['La mia scheda']], { origin: 'C5' });
+    XLSX.utils.sheet_add_aoa(blank.Sheets.Giorni, [['Dorso', 'No'], ['Gambe', 'No'], ['Petto', 'No'], ['Richiamo', 'Sì']], { origin: 'C6' });
+    XLSX.utils.sheet_add_aoa(blank.Sheets.Movimenti,
+      [['G1', 'back-vertical', 3], ['G2', 'calves', 3], ['G3', 'chest-horizontal', 3], ['G4', 'abs', 3]], { origin: 'B6' });
+    await plan.locator('#edit-import-file').setInputFiles({
+      name: 'scheda-compilata.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from(XLSX.write(blank, { type: 'array', bookType: 'xlsx' })),
+    });
     await plan.getByText(/Scheda Excel caricata/).waitFor();
     assert.equal(await login.getByRole('tab').count(), 0);
     await plan.getByRole('button', { name: 'Salva scheda' }).click();

@@ -32,7 +32,7 @@ const legs = [
 ];
 
 export const days = [
-  { id: 'A', title: 'Dorso e bicipiti', short: 'Dorso', subtitle: 'Bicipiti', items: [
+  { id: 'A', title: 'Dorso e bicipiti', items: [
     ['back-vertical', 'Tirata verticale', 'Dorso', ['back-vertical'], 3, 'back'],
     ['back-horizontal', 'Tirata orizzontale', 'Dorso', ['back-horizontal'], 3, 'back'],
     ['back-extra', 'Isolamento o altra tirata', 'Dorso', ['back-isolation', ...back.slice(0, 2)], 3, 'back'],
@@ -40,12 +40,12 @@ export const days = [
     ['biceps-1', 'Primo movimento', 'Bicipiti', ['biceps-supinated', 'biceps-neutral'], 3, 'biceps'],
     ['biceps-2', 'Secondo movimento', 'Bicipiti', ['biceps-neutral', 'biceps-supinated'], 3, 'biceps'],
   ] },
-  { id: 'C', title: 'Gambe e richiamo upper', short: 'Gambe', subtitle: 'Richiamo upper', items: [
+  { id: 'C', title: 'Gambe e richiamo upper', items: [
     ...legs,
     ['back', 'Richiamo', 'Dorso', back, 3, 'back'],
     ['chest', 'Richiamo', 'Petto', chest, 3, 'chest'],
   ] },
-  { id: 'B', title: 'Petto, spalle e tricipiti', short: 'Petto', subtitle: 'Spalle e tricipiti', items: [
+  { id: 'B', title: 'Petto, spalle e tricipiti', items: [
     ['chest-horizontal', 'Spinta orizzontale', 'Petto', ['chest-horizontal'], 3, 'chest'],
     ['chest-incline', 'Spinta inclinata', 'Petto', ['chest-incline'], 3, 'chest'],
     ['chest-isolation', 'Isolamento', 'Petto', ['chest-isolation'], 3, 'chest'],
@@ -54,7 +54,7 @@ export const days = [
     ['triceps-1', 'Primo movimento', 'Tricipiti', ['triceps-pushdown', 'triceps-overhead'], 3, 'triceps'],
     ['triceps-2', 'Secondo movimento', 'Tricipiti', ['triceps-overhead', 'triceps-pushdown'], 3, 'triceps'],
   ] },
-  { id: 'D', title: 'Gambe e addominali', short: 'Gambe', subtitle: 'Addominali', optional: true, items: [
+  { id: 'D', title: 'Gambe e addominali', optional: true, items: [
     ...legs.map(item => item[0] === 'hip' ? [item[0], item[1], 'Glutei', ...item.slice(3)] : item),
     ['abs', 'Addominali', 'Addominali', ['abs'], 3, 'abs'],
   ] },

@@ -79,9 +79,9 @@ export function resolveRoutine(raw, fallback = emptyRoutine()) {
   return {
     title,
     days: list.map(day => {
-      const original = defaultDays.get(day.id);
-      const unchanged = original?.title === day.title;
-      const { short, subtitle } = unchanged ? original : { short: day.title, subtitle: day.optional ? 'Facoltativo' : '' };
+      const title = day.title.trim();
+      const [, short = title, rest] = /^(.+?)(?:\s*,\s*|\s+e\s+)(\S.*)$/i.exec(title) ?? [];
+      const subtitle = rest ? rest[0].toLocaleUpperCase('it') + rest.slice(1) : day.optional ? 'Facoltativo' : '';
       return { ...day, short, subtitle, items: day.items.map(resolveMovement) };
     }),
   };

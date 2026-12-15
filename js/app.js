@@ -3,7 +3,7 @@ import { MAX_SETS } from './plan.js';
 import { getCycle, initialCycle, isNewer, keys, validExercise } from './records.js';
 import { emptyRoutine, resolveRoutine, routineKey, starterRoutine, usesStarterSlot } from './routine.js';
 import { setupRoutineEditor } from './routine-editor.js';
-import { seriesRows, seriesToSave } from './series.js';
+import { editSeries, seriesToSave } from './series.js';
 import { legacyState, openStorage } from './storage.js';
 import { createBackup, downloadBackup, fetchCatalog, readBackup } from './excel.js';
 import { startGoogleSignIn } from './google-signin.js';
@@ -275,19 +275,20 @@ function fieldValue(field) {
 }
 
 function editRow(field, slot) {
-  const { exercise, count } = slotInfo(state, slot);
+  const { exercise, count, cycle } = slotInfo(state, slot);
   const { field: name } = field.dataset;
   const index = Number(field.dataset.index);
   const value = fieldValue(field);
   if (!exercise || field.disabled || value === undefined || !Number.isInteger(index) || index < 0 || index >= count) return;
-  const ids = Array.from({ length: index + 1 }, (_, i) => keys.row(slot.id, exercise.id, i));
-  const rowKey = ids[index];
-  void save(ids, current => {
-    const drafts = ids.map(id => current.get(id)?.data);
-    if (!seriesRows(drafts, exercise)[index][name + 'Enabled']) return [];
-    const row = drafts[index] ?? { weight: null, reps: null };
-    if (row[name] === value && (index === 0 || row[name + 'Set'])) return [];
-    return [[rowKey, { ...row, [name]: value, ...(index > 0 ? { [name + 'Set']: true } : {}) }]];
+  const { day } = state;
+  const countId = keys.count(slot.id, exercise.id);
+  const draftIds = Array.from({ length: index === 0 ? count : index + 1 }, (_, i) => keys.row(slot.id, exercise.id, i));
+  const logIds = draftIds.map((_, i) => keys.log(cycle, slot.id, exercise.id, i));
+  void save([keys.week, keys.day(day), countId, ...draftIds, ...logIds], current => {
+    if (getCycle(current, day) !== cycle || (current.get(countId)?.data ?? slot.sets) !== count) return [];
+    const drafts = draftIds.map(id => current.get(id)?.data);
+    const logs = logIds.map(id => current.get(id)?.data);
+    return editSeries(drafts, exercise, logs, index, name, value).map(([i, row]) => [draftIds[i], row]);
   }, false);
 }
 
